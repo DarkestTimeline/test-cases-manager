@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { updateResult } from "../actions";
 import { STATUS_STYLES, RUN_STATUS_STYLES } from "@/lib/badgeStyles";
 import Button from "@/components/Button";
@@ -34,15 +34,30 @@ function summarize(results) {
   return { counts, label, style };
 }
 
-function ModuleSection({ title, results, runId, isLocked }) {
-  const [isExpanded, setIsExpanded] = useState(true);
-  const { counts, label, style } = summarize(results);
+function ModuleSection({
+  sectionKey,
+  title,
+  results,
+  statusOf,
+  runId,
+  isLocked,
+  isExpanded,
+  onToggle,
+  onStatusChange,
+}) {
+  // Counts follow the statuses as they are marked, before the page data refreshes.
+  const { counts, label, style } = summarize(
+    results.map((r) => ({ ...r, status: statusOf(r) })),
+  );
+  const panelId = `section-${sectionKey}`;
 
   return (
     <div>
       <button
         type="button"
-        onClick={() => setIsExpanded(!isExpanded)}
+        onClick={onToggle}
+        aria-expanded={isExpanded}
+        aria-controls={panelId}
         className="w-full flex justify-between items-center mb-2 border-b pb-1 text-left"
       >
         <h2 className="flex items-center gap-2">
@@ -59,13 +74,16 @@ function ModuleSection({ title, results, runId, isLocked }) {
         </div>
       </button>
       {isExpanded && (
-        <ul className="space-y-3">
+        <ul id={panelId} className="space-y-3">
           {results.map((result) => (
             <ResultItem
               key={result.id}
-              result={result}
+              // A card that is opened again starts from the status just marked,
+              // not from the page data that may not have refreshed yet.
+              result={{ ...result, status: statusOf(result) }}
               runId={runId}
               isLocked={isLocked}
+              onStatusChange={onStatusChange}
             />
           ))}
         </ul>
@@ -74,12 +92,79 @@ function ModuleSection({ title, results, runId, isLocked }) {
   );
 }
 
+const NO_MODULE_KEY = "no-module";
+
 export default function ResultsList({
   moduleGroups,
   ungroupedResults,
   runId,
   isLocked,
 }) {
+  const sections = [
+    ...moduleGroups.map((group) => ({
+      key: group.module.id,
+      title: group.module.name,
+      results: group.results,
+    })),
+    ...(ungroupedResults.length > 0
+      ? [{ key: NO_MODULE_KEY, title: "No Module", results: ungroupedResults }]
+      : []),
+  ];
+
+  // Statuses marked on this page, so the sections react at once instead of
+  // waiting for the page data to refresh.
+  const [statusById, setStatusById] = useState({});
+  const statusOf = (result) => statusById[result.id] ?? result.status;
+  const pendingIn = (section) =>
+    section.results.filter((r) => statusOf(r) === "pending").length;
+
+  // A run in progress opens at the first section that still has work to do
+  // (a new run: the first section; one left half done: where it was left off).
+  // A finished or cancelled run shows everything.
+  const [expanded, setExpanded] = useState(() => {
+    if (isLocked) return new Set(sections.map((s) => s.key));
+    const firstOpen = sections.find((s) =>
+      s.results.some((r) => r.status === "pending"),
+    );
+    return new Set(firstOpen ? [firstOpen.key] : []);
+  });
+
+  // When a section runs out of pending results, open the next one that has
+  // some. Nothing is ever closed automatically, so the page does not jump
+  // under the cursor.
+  const previousPending = useRef(null);
+  useEffect(() => {
+    const now = {};
+    sections.forEach((s) => {
+      now[s.key] = pendingIn(s);
+    });
+    const before = previousPending.current;
+    previousPending.current = now;
+    if (!before || isLocked) return;
+
+    const finished = sections.findIndex(
+      (s) => before[s.key] > 0 && now[s.key] === 0,
+    );
+    if (finished === -1) return;
+    const next =
+      sections.slice(finished + 1).find((s) => now[s.key] > 0) ??
+      sections.slice(0, finished).find((s) => now[s.key] > 0);
+    if (next) setExpanded((prev) => new Set(prev).add(next.key));
+  });
+
+  function toggle(key) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  const handleStatusChange = useCallback((resultId, status) => {
+    setStatusById((prev) => ({ ...prev, [resultId]: status }));
+  }, []);
+
   return (
     <div className="space-y-6">
       {!isLocked && (
@@ -101,24 +186,20 @@ export default function ResultsList({
         </p>
       )}
 
-      {moduleGroups.map((group) => (
+      {sections.map((section) => (
         <ModuleSection
-          key={group.module.id}
-          title={group.module.name}
-          results={group.results}
+          key={section.key}
+          sectionKey={section.key}
+          title={section.title}
+          results={section.results}
+          statusOf={statusOf}
           runId={runId}
           isLocked={isLocked}
+          isExpanded={expanded.has(section.key)}
+          onToggle={() => toggle(section.key)}
+          onStatusChange={handleStatusChange}
         />
       ))}
-
-      {ungroupedResults.length > 0 && (
-        <ModuleSection
-          title="No Module"
-          results={ungroupedResults}
-          runId={runId}
-          isLocked={isLocked}
-        />
-      )}
     </div>
   );
 }
@@ -132,7 +213,7 @@ const RESOLVED_ACCENT = {
   skipped: "border-l-4 border-l-skip bg-skip/5",
 };
 
-function ResultItem({ result, runId, isLocked }) {
+function ResultItem({ result, runId, isLocked, onStatusChange }) {
   const [status, setStatus] = useState(result.status);
   const [notes, setNotes] = useState(result.notes || "");
   const [isHovered, setIsHovered] = useState(false);
@@ -141,6 +222,7 @@ function ResultItem({ result, runId, isLocked }) {
     async (newStatus) => {
       if (isLocked) return;
       setStatus(newStatus);
+      onStatusChange?.(result.id, newStatus);
       await updateResult({
         resultId: result.id,
         status: newStatus,
@@ -148,7 +230,7 @@ function ResultItem({ result, runId, isLocked }) {
         runId,
       });
     },
-    [isLocked, notes, result.id, runId],
+    [isLocked, notes, result.id, runId, onStatusChange],
   );
 
   async function handleSaveNotes() {
