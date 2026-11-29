@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { formatId } from "@/lib/displayId";
 import { findProjectByCode } from "@/lib/projectAction";
+import { parseIdParam } from "@/lib/params";
 import { blockIdsIn, cleanSteps, expandSteps, normalizeSteps } from "@/lib/steps";
 import { fetchBlocksById } from "@/lib/stepBlocks";
 import { cleanStoredRichText } from "@/lib/richText";
@@ -12,7 +13,13 @@ import { cleanStoredRichText } from "@/lib/richText";
 const LIST_PATH = "/projects/[code]/runs";
 const RUN_PATH = "/projects/[code]/runs/[id]";
 
-// Active suites of a project, for the "Start a run" dialog.
+const RESULT_STATUSES = ["pending", "pass", "fail", "blocked", "skipped"];
+const RUN_OUTCOMES = ["pass", "fail"];
+const NO_CASES_MESSAGE =
+  "This suite has no active test cases, so there is nothing to run. Add test cases to it first.";
+
+// Active suites of a project, for the "Start a run" dialog, each with the
+// number of test cases a run of it would contain (archived cases are skipped).
 export async function getProjectSuites(projectCode) {
   const supabase = await createClient();
   const project = await findProjectByCode(supabase, projectCode);
@@ -28,22 +35,43 @@ export async function getProjectSuites(projectCode) {
     .order("name");
   if (error) return { error: error.message };
 
-  return { suites: data };
+  // One small count per suite (rather than listing every link, which the
+  // database would cut off after 1000 rows).
+  const counts = await Promise.all(
+    data.map((suite) =>
+      supabase
+        .from("suite_cases")
+        .select("test_cases!inner(id)", { count: "exact", head: true })
+        .eq("suite_id", suite.id)
+        .is("test_cases.archived_at", null),
+    ),
+  );
+  const failed = counts.find((result) => result.error);
+  if (failed) return { error: failed.error.message };
+
+  return {
+    suites: data.map((suite, i) => ({ ...suite, caseCount: counts[i].count ?? 0 })),
+  };
 }
 
-export async function startRun(formData) {
+// Used with useActionState: expected problems come back as { error } so the
+// dialog can show them; success redirects to the new run.
+export async function startRun(prevState, formData) {
   const supabase = await createClient();
-  const suiteId = formData.get("suiteId");
+  const suiteId = parseIdParam(formData.get("suiteId"));
   const os = formData.get("os");
   const buildVersion = formData.get("build_version");
+  if (!suiteId) return { error: "Choose a suite to run." };
 
+  // Read everything the run needs BEFORE writing anything, so a failed read
+  // cannot leave an empty run behind.
   // The run belongs to the same project as its suite.
   const { data: suite, error: suiteError } = await supabase
     .from("suites")
     .select("project_id, projects(code)")
     .eq("id", suiteId)
     .single();
-  if (suiteError || !suite) throw new Error("That suite could not be found.");
+  if (suiteError || !suite) return { error: "That suite could not be found." };
 
   const {
     data: { user },
@@ -54,28 +82,15 @@ export async function startRun(formData) {
     .eq("id", user.id)
     .single();
 
-  const { data: run, error: runError } = await supabase
-    .from("test_runs")
-    .insert({
-      project_id: suite.project_id,
-      suite_id: suiteId,
-      tester_name: profile?.display_name || user.email,
-      started_by: user.id,
-      os,
-      build_version: buildVersion,
-    })
-    .select()
-    .single();
-
-  if (runError) throw new Error(runError.message);
-
+  // Archived test cases stay linked to their suites but are not run.
   const { data: linkedCases, error: linkedError } = await supabase
     .from("suite_cases")
-    .select("test_cases(*)")
+    .select("test_cases!inner(*)")
     .eq("suite_id", suiteId)
+    .is("test_cases.archived_at", null)
     .order("position");
-
-  if (linkedError) throw new Error(linkedError.message);
+  if (linkedError) return { error: `Could not read the suite: ${linkedError.message}` };
+  if (linkedCases.length === 0) return { error: NO_CASES_MESSAGE };
 
   // Step Block references are expanded into plain steps right now, so the run
   // keeps the steps as they are at this moment, whatever happens to the blocks
@@ -89,10 +104,13 @@ export async function startRun(formData) {
     suite.project_id,
     blockIds,
   );
-  if (blocksError) throw new Error(blocksError.message);
+  if (blocksError) {
+    return { error: `Could not read the step blocks: ${blocksError.message}` };
+  }
 
-  const resultsToInsert = linkedCases.map((lc, index) => ({
-    test_run_id: run.id,
+  // Now write, in ONE database call: start_run() creates the run and all its
+  // results in a single transaction, so a failure can never leave an empty run.
+  const results = linkedCases.map((lc, index) => ({
     test_case_id: lc.test_cases.id,
     title: lc.test_cases.title,
     steps: expandSteps(caseSteps[index], blocksById, { withMeta: true }),
@@ -100,18 +118,26 @@ export async function startRun(formData) {
     position: index,
   }));
 
-  const { error: resultsError } = await supabase
-    .from("run_results")
-    .insert(resultsToInsert);
-  if (resultsError) throw new Error(resultsError.message);
+  const { data: runId, error: runError } = await supabase.rpc("start_run", {
+    p_suite_id: suiteId,
+    p_tester_name: profile?.display_name || user.email,
+    p_os: os,
+    p_build_version: buildVersion,
+    p_results: results,
+  });
+  if (runError) return { error: `Could not start the run: ${runError.message}` };
 
-  redirect(`/projects/${suite.projects.code}/runs/${run.id}`);
+  revalidatePath(LIST_PATH, "page");
+  redirect(`/projects/${suite.projects.code}/runs/${runId}`);
 }
 
 export async function completeRun(formData) {
   const supabase = await createClient();
   const runId = formData.get("runId");
   const outcome = formData.get("outcome");
+  if (!RUN_OUTCOMES.includes(outcome)) {
+    throw new Error("A run can only be marked Pass or Fail.");
+  }
 
   const { data: run } = await supabase
     .from("test_runs")
@@ -129,6 +155,13 @@ export async function completeRun(formData) {
 
   if (pendingCount > 0)
     throw new Error("Cannot complete a run with pending test cases.");
+
+  const { count: totalCount } = await supabase
+    .from("run_results")
+    .select("*", { count: "exact", head: true })
+    .eq("test_run_id", runId);
+  if (!totalCount)
+    throw new Error("This run has no test cases, so it cannot be completed. Cancel it instead.");
 
   const { error } = await supabase
     .from("test_runs")
@@ -168,22 +201,40 @@ export async function cancelRun(formData) {
   revalidatePath(LIST_PATH, "page");
 }
 
+// Returns { ok: true }, or { error } with a message the page can show: a thrown
+// error would reach the browser without its message in production.
 export async function updateResult({ resultId, status, notes, runId }) {
+  if (!RESULT_STATUSES.includes(status)) {
+    return { error: "That is not a valid result status." };
+  }
+  if (!parseIdParam(resultId) || !parseIdParam(runId)) {
+    return { error: "This result could not be identified. Reload the page." };
+  }
+
   const supabase = await createClient();
   const { data: run } = await supabase
     .from("test_runs")
     .select("status")
     .eq("id", runId)
     .single();
-  if (run?.status !== "in_progress")
-    throw new Error("This run is locked and cannot be edited.");
+  if (run?.status !== "in_progress") {
+    return { error: "This run is locked and cannot be edited." };
+  }
 
-  const { error } = await supabase
+  // The result must belong to the run that was just checked: otherwise a result
+  // of a finished run could be changed by naming an open run.
+  const { data: updated, error } = await supabase
     .from("run_results")
     // Notes are rich text: stored as clean JSON, or plain text for older notes.
     .update({ status, notes: cleanStoredRichText(notes) })
-    .eq("id", resultId);
-  if (error) throw new Error(error.message);
+    .eq("id", resultId)
+    .eq("test_run_id", runId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!updated || updated.length === 0) {
+    return { error: "That result does not belong to this run." };
+  }
 
   revalidatePath(RUN_PATH, "page");
+  return { ok: true };
 }

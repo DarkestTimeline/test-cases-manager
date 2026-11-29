@@ -20,6 +20,7 @@ import DateRangeFields from "@/components/DateRangeFields";
 import ProgressBar from "@/components/ProgressBar";
 import { PAGE } from '@/lib/pageWidths'
 import { getProject } from "@/lib/project";
+import { parsePage } from "@/lib/pagination";
 
 const PAGE_SIZE = 10;
 const FIELD_CLASS =
@@ -47,7 +48,7 @@ export default async function RunsDashboard({ params, searchParams }) {
   const startDate = parseDateParam(startParam);
   const endDate = parseDateParam(endParam);
 
-  const currentPage = parseInt(page) || 1;
+  const currentPage = parsePage(page);
   const from = (currentPage - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
   const supabase = await createClient();

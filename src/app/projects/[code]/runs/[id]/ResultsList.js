@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { updateResult } from "../actions";
 import { STATUS_STYLES, RUN_STATUS_STYLES } from "@/lib/badgeStyles";
 import Button from "@/components/Button";
@@ -53,26 +54,28 @@ function ModuleSection({
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={isExpanded}
-        aria-controls={panelId}
-        className="w-full flex justify-between items-center mb-2 border-b pb-1 text-left"
-      >
-        <h2 className="flex items-center gap-2">
-          <span className="text-sm text-slate-400">
-            {isExpanded ? "▼" : "▶"}
+      <h2 className="mb-2 border-b pb-1">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={isExpanded}
+          aria-controls={panelId}
+          className="w-full flex justify-between items-center text-left"
+        >
+          <span className="flex items-center gap-2">
+            <span className="text-sm text-slate-400">
+              {isExpanded ? "▼" : "▶"}
+            </span>
+            {title}
           </span>
-          {title}
-        </h2>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500">
-            {counts.pass}/{results.length} passed
+          <span className="flex items-center gap-2 font-normal">
+            <span className="text-xs text-slate-500">
+              {counts.pass}/{results.length} passed
+            </span>
+            <Badge className={style}>{label}</Badge>
           </span>
-          <Badge className={style}>{label}</Badge>
-        </div>
-      </button>
+        </button>
+      </h2>
       {isExpanded && (
         <ul id={panelId} className="space-y-3">
           {results.map((result) => (
@@ -213,29 +216,62 @@ const RESOLVED_ACCENT = {
   skipped: "border-l-4 border-l-skip bg-skip/5",
 };
 
+const OFFLINE_MESSAGE =
+  "Could not reach the server. Check your connection and try again.";
+
 function ResultItem({ result, runId, isLocked, onStatusChange }) {
+  const router = useRouter();
   const [status, setStatus] = useState(result.status);
   const [notes, setNotes] = useState(result.notes || "");
   const [isHovered, setIsHovered] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+
+  // Saves to the server. Returns an error message, or null when it worked.
+  async function save(nextStatus, nextNotes) {
+    let outcome;
+    try {
+      outcome = await updateResult({
+        resultId: result.id,
+        status: nextStatus,
+        notes: nextNotes,
+        runId,
+      });
+    } catch {
+      return OFFLINE_MESSAGE;
+    }
+    if (outcome?.error) {
+      // Most likely the run was finished or cancelled elsewhere: bring this
+      // page up to date.
+      if (/locked/i.test(outcome.error)) router.refresh();
+      return outcome.error;
+    }
+    return null;
+  }
 
   const handleStatusClick = useCallback(
     async (newStatus) => {
       if (isLocked) return;
+      const previous = status;
       setStatus(newStatus);
+      setSaveError(null);
       onStatusChange?.(result.id, newStatus);
-      await updateResult({
-        resultId: result.id,
-        status: newStatus,
-        notes,
-        runId,
-      });
+      const error = await save(newStatus, notes);
+      if (error) {
+        // Not saved: put the card, and the counts above it, back as they were.
+        setStatus(previous);
+        onStatusChange?.(result.id, previous);
+        setSaveError(error);
+      }
     },
-    [isLocked, notes, result.id, runId, onStatusChange],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLocked, status, notes, result.id, runId, onStatusChange],
   );
 
   async function handleSaveNotes() {
     if (isLocked) return;
-    await updateResult({ resultId: result.id, status, notes, runId });
+    setSaveError(null);
+    const error = await save(status, notes);
+    if (error) setSaveError(`The note was not saved: ${error}`);
   }
 
   useEffect(() => {
@@ -334,6 +370,12 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
             Skipped
           </Button>
         </div>
+      )}
+
+      {saveError && (
+        <p role="alert" className="mt-3 text-sm text-danger">
+          {saveError}
+        </p>
       )}
 
       {isLocked ? (

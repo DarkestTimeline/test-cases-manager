@@ -13,6 +13,8 @@ import { PAGE } from '@/lib/pageWidths'
 import { getProject, getActiveProjects } from "@/lib/project";
 import RowMenu from "@/components/RowMenu";
 import { describeSteps } from "@/lib/steps";
+import { parsePage } from "@/lib/pagination";
+import { parseIdParam } from "@/lib/params";
 
 const PAGE_SIZE = 10;
 
@@ -28,13 +30,20 @@ export default async function TestCasesList({ params, searchParams }) {
   const supabase = await createClient();
   const { archived, search, page, priority, moduleId } = await searchParams;
   const showingArchived = archived === "true";
-  const currentPage = parseInt(page) || 1;
+  const currentPage = parsePage(page);
   const from = (currentPage - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
+  // The module filter is a join done by the database. (Fetching the module's
+  // case IDs first and sending them back in the URL stops working once a
+  // module has a few hundred cases.) An ID that is not valid is ignored.
+  const moduleFilter = parseIdParam(moduleId);
+
   let query = supabase
     .from("test_cases")
-    .select("*", { count: "exact" })
+    .select(moduleFilter ? "*, module_cases!inner(module_id)" : "*", {
+      count: "exact",
+    })
     .eq("project_id", project.id)
     .order("created_at", { ascending: false })
     .order("seq_number", { ascending: false })
@@ -54,17 +63,7 @@ export default async function TestCasesList({ params, searchParams }) {
   }
   if (priority) query = query.eq("priority", priority);
 
-  if (moduleId) {
-    const { data: moduleCaseIds } = await supabase
-      .from("module_cases")
-      .select("test_case_id")
-      .eq("module_id", moduleId);
-    const ids = (moduleCaseIds || []).map((mc) => mc.test_case_id);
-    query =
-      ids.length > 0
-        ? query.in("id", ids)
-        : query.eq("id", "00000000-0000-0000-0000-000000000000");
-  }
+  if (moduleFilter) query = query.eq("module_cases.module_id", moduleFilter);
 
   const { data: testCases, error, count } = await query;
 

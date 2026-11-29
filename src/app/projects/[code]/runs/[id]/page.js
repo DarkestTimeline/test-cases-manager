@@ -34,10 +34,15 @@ function MetaRow({ label, value }) {
 
 // Complete / cancel controls. Shown in the side panel on wide screens and
 // below the results on narrow ones.
-function RunActions({ run, pendingCount }) {
+function RunActions({ run, pendingCount, totalCount }) {
   return (
     <Card>
-      {pendingCount > 0 ? (
+      {totalCount === 0 ? (
+        <p className="text-sm text-slate-500">
+          This run has no test cases, so it cannot be completed. Cancel it and
+          start a new one.
+        </p>
+      ) : pendingCount > 0 ? (
         <p className="text-sm text-slate-500">
           {pendingCount} test case{pendingCount !== 1 ? "s" : ""} still pending
           — mark all results before completing this run.
@@ -121,14 +126,23 @@ export default async function RunDetail({ params }) {
   const totalCount = results.length;
 
   const testCaseIds = results.map((r) => r.test_case_id).filter(Boolean);
-  const { data: moduleCases } =
-    testCaseIds.length > 0
-      ? await supabase
-          .from("module_cases")
-          .select("test_case_id, modules(id, name)")
-          .eq("project_id", project.id)
-          .in("test_case_id", testCaseIds)
-      : { data: [] };
+  // Look the modules up in batches: a long list of IDs does not fit in one
+  // request URL, and a big run has hundreds of cases.
+  const batches = [];
+  for (let i = 0; i < testCaseIds.length; i += 100) {
+    batches.push(testCaseIds.slice(i, i + 100));
+  }
+  const moduleResults = await Promise.all(
+    batches.map((ids) =>
+      supabase
+        .from("module_cases")
+        .select("test_case_id, modules(id, name)")
+        .eq("project_id", project.id)
+        .in("test_case_id", ids),
+    ),
+  );
+  // If the modules cannot be read, show the results ungrouped rather than fail.
+  const moduleCases = moduleResults.flatMap((result) => result.data ?? []);
 
   const moduleByTestCaseId = {};
   moduleCases.forEach((mc) => {
@@ -229,7 +243,11 @@ export default async function RunDetail({ params }) {
 
           {isActive && (
             <div className="hidden lg:block">
-              <RunActions run={run} pendingCount={counts.pending} />
+              <RunActions
+                run={run}
+                pendingCount={counts.pending}
+                totalCount={results.length}
+              />
             </div>
           )}
         </aside>
@@ -244,7 +262,11 @@ export default async function RunDetail({ params }) {
 
           {isActive && (
             <div className="mt-6 lg:hidden">
-              <RunActions run={run} pendingCount={counts.pending} />
+              <RunActions
+                run={run}
+                pendingCount={counts.pending}
+                totalCount={results.length}
+              />
             </div>
           )}
         </div>

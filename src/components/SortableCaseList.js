@@ -72,6 +72,9 @@ function SortableRow({
           <Badge className={PRIORITY_STYLES[testCase.priority]}>
             {formatStatusLabel(testCase.priority)}
           </Badge>
+          {testCase.archived_at && (
+            <Badge className="bg-slate-200 text-slate-600">Archived</Badge>
+          )}
         </span>
       </div>
       <form action={remove}>
@@ -135,6 +138,7 @@ export default function SortableCaseList({
 
   return (
     <DndContext
+      id="sortable-cases"
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragEnd={handleDragEnd}

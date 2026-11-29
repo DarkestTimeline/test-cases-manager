@@ -10,6 +10,7 @@ import { getProject, getActiveProjects } from "@/lib/project";
 import RowMenu from "@/components/RowMenu";
 import { normalizeSteps, cleanSteps } from "@/lib/steps";
 import { richTextToPlainText } from "@/lib/richText";
+import { parsePage } from "@/lib/pagination";
 
 const PAGE_SIZE = 10;
 
@@ -25,7 +26,7 @@ export default async function StepBlocksList({ params, searchParams }) {
   const supabase = await createClient();
   const { archived, search, page } = await searchParams;
   const showingArchived = archived === "true";
-  const currentPage = parseInt(page) || 1;
+  const currentPage = parsePage(page);
   const from = (currentPage - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 

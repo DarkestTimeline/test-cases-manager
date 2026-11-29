@@ -1,12 +1,87 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useState } from "react";
 import { startRun, getProjectSuites } from "@/app/projects/[code]/runs/actions";
 import Button from "./Button";
 import Modal from "./Modal";
 import FormSubmitButton from "./FormSubmitButton";
 import Field from "@/components/Field";
 import { PlayIcon } from "./icons";
+
+// The form inside the dialog. startRun reports problems (an empty suite, a
+// database error) as { error }, which is shown here instead of a crash page.
+function StartRunForm({ suites, suiteId, onClose }) {
+  const [state, formAction] = useActionState(startRun, { error: null });
+  const runnable = suites.filter((suite) => suite.caseCount > 0);
+
+  if (runnable.length === 0) {
+    return (
+      <p className="text-slate-500">
+        None of the suites in this project have test cases yet. Add test cases
+        to a suite first.
+      </p>
+    );
+  }
+
+  // A suite that was chosen before opening the dialog, unless it is empty.
+  const defaultSuite =
+    runnable.find((suite) => suite.id === suiteId) ?? runnable[0];
+
+  return (
+    <form action={formAction} className="space-y-4">
+      <Field label="Suite">
+        <select
+          name="suiteId"
+          required
+          defaultValue={defaultSuite.id}
+          className="w-full border rounded p-2"
+        >
+          {suites.map((suite) => (
+            <option
+              key={suite.id}
+              value={suite.id}
+              disabled={suite.caseCount === 0}
+            >
+              {suite.name}
+              {suite.caseCount === 0
+                ? " (no test cases)"
+                : ` (${suite.caseCount} test case${suite.caseCount === 1 ? "" : "s"})`}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="OS">
+        <input
+          type="text"
+          name="os"
+          placeholder="e.g. macOS 15, Windows 11"
+          className="w-full border rounded p-2"
+        />
+      </Field>
+      <Field label="Build / Version">
+        <input
+          type="text"
+          name="build_version"
+          placeholder="e.g. v2.4.1"
+          className="w-full border rounded p-2"
+        />
+      </Field>
+      {state?.error && (
+        <p role="alert" className="text-danger text-sm">
+          {state.error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="secondary" size="md" onClick={onClose}>
+          Cancel
+        </Button>
+        <FormSubmitButton size="md" pendingLabel="Starting...">
+          Start Run
+        </FormSubmitButton>
+      </div>
+    </form>
+  );
+}
 
 // Sidebar action. Suites are loaded when the dialog opens, so the list is
 // always current and the sidebar needs no data from the page.
@@ -73,51 +148,7 @@ export default function StartRunButton({
               No suites exist in this project yet — create one first.
             </p>
           ) : (
-            <form action={startRun} className="space-y-4">
-              <Field label="Suite">
-                <select
-                  name="suiteId"
-                  required
-                  defaultValue={suiteId}
-                  className="w-full border rounded p-2"
-                >
-                  {suites.map((suite) => (
-                    <option key={suite.id} value={suite.id}>
-                      {suite.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="OS">
-                <input
-                  type="text"
-                  name="os"
-                  placeholder="e.g. macOS 15, Windows 11"
-                  className="w-full border rounded p-2"
-                />
-              </Field>
-              <Field label="Build / Version">
-                <input
-                  type="text"
-                  name="build_version"
-                  placeholder="e.g. v2.4.1"
-                  className="w-full border rounded p-2"
-                />
-              </Field>
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="md"
-                  onClick={close}
-                >
-                  Cancel
-                </Button>
-                <FormSubmitButton size="md" pendingLabel="Starting...">
-                  Start Run
-                </FormSubmitButton>
-              </div>
-            </form>
+            <StartRunForm suites={suites} suiteId={suiteId} onClose={close} />
           )}
         </Modal>
       )}

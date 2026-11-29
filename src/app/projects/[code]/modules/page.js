@@ -8,6 +8,7 @@ import { buildSearchFilter } from "@/lib/searchFilter";
 import { PAGE } from '@/lib/pageWidths'
 import { getProject, getActiveProjects } from "@/lib/project";
 import RowMenu from "@/components/RowMenu";
+import { parsePage } from "@/lib/pagination";
 
 const PAGE_SIZE = 10;
 
@@ -23,7 +24,7 @@ export default async function ModulesList({ params, searchParams }) {
   const supabase = await createClient();
   const { archived, search, page } = await searchParams;
   const showingArchived = archived === "true";
-  const currentPage = parseInt(page) || 1;
+  const currentPage = parsePage(page);
   const from = (currentPage - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
