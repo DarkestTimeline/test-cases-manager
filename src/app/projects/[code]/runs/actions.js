@@ -9,6 +9,7 @@ import { parseIdParam } from "@/lib/params";
 import { blockIdsIn, cleanSteps, expandSteps, normalizeSteps } from "@/lib/steps";
 import { fetchBlocksById } from "@/lib/stepBlocks";
 import { cleanStoredRichText } from "@/lib/richText";
+import { deviceSnapshot } from "@/lib/deviceFormat";
 
 const LIST_PATH = "/projects/[code]/runs";
 const RUN_PATH = "/projects/[code]/runs/[id]";
@@ -20,6 +21,7 @@ const NO_CASES_MESSAGE =
 
 // Active suites of a project, for the "Start a run" dialog, each with the
 // number of test cases a run of it would contain (archived cases are skipped).
+// Also returns the signed-in user's devices, so the dialog can offer them.
 export async function getProjectSuites(projectCode) {
   const supabase = await createClient();
   const project = await findProjectByCode(supabase, projectCode);
@@ -49,8 +51,19 @@ export async function getProjectSuites(projectCode) {
   const failed = counts.find((result) => result.error);
   if (failed) return { error: failed.error.message };
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: devices, error: devicesError } = await supabase
+    .from("user_devices")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true });
+  if (devicesError) return { error: devicesError.message };
+
   return {
     suites: data.map((suite, i) => ({ ...suite, caseCount: counts[i].count ?? 0 })),
+    devices: devices ?? [],
   };
 }
 
@@ -81,6 +94,24 @@ export async function startRun(prevState, formData) {
     .select("display_name")
     .eq("id", user.id)
     .single();
+
+  // The devices ticked in the dialog. They are read from the database (only
+  // this user's own, whatever the form sent) and copied into the run as they
+  // are right now.
+  const deviceIds = formData.getAll("deviceId").map(parseIdParam).filter(Boolean);
+  let devices = [];
+  if (deviceIds.length > 0) {
+    const { data: deviceRows, error: devicesError } = await supabase
+      .from("user_devices")
+      .select("*")
+      .eq("user_id", user.id)
+      .in("id", deviceIds)
+      .order("created_at", { ascending: true });
+    if (devicesError) {
+      return { error: `Could not read your devices: ${devicesError.message}` };
+    }
+    devices = deviceRows.map(deviceSnapshot);
+  }
 
   // Archived test cases stay linked to their suites but are not run.
   const { data: linkedCases, error: linkedError } = await supabase
@@ -118,13 +149,19 @@ export async function startRun(prevState, formData) {
     position: index,
   }));
 
-  const { data: runId, error: runError } = await supabase.rpc("start_run", {
-    p_suite_id: suiteId,
-    p_tester_name: profile?.display_name || user.email,
-    p_os: os,
-    p_build_version: buildVersion,
-    p_results: results,
-  });
+  // start_run_with_devices() calls start_run() and then saves the devices on
+  // the run, all in the same transaction.
+  const { data: runId, error: runError } = await supabase.rpc(
+    "start_run_with_devices",
+    {
+      p_suite_id: suiteId,
+      p_tester_name: profile?.display_name || user.email,
+      p_os: os,
+      p_build_version: buildVersion,
+      p_results: results,
+      p_devices: devices,
+    },
+  );
   if (runError) return { error: `Could not start the run: ${runError.message}` };
 
   revalidatePath(LIST_PATH, "page");

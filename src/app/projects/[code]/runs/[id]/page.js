@@ -12,6 +12,7 @@ import ConfirmButton from "@/components/ConfirmButton";
 import BackLink from "@/components/BackLink";
 import ProgressBar from "@/components/ProgressBar";
 import Card from "@/components/Card";
+import DevicesPanel from "@/components/DevicesPanel";
 import LocalTime from "@/components/LocalTime";
 import { PAGE } from "@/lib/pageWidths";
 
@@ -240,6 +241,8 @@ export default async function RunDetail({ params }) {
               )}
             </dl>
           </Card>
+
+          <DevicesPanel devices={run.devices} />
 
           {isActive && (
             <div className="hidden lg:block">

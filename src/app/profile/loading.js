@@ -21,6 +21,17 @@ export default function Loading() {
           </div>
         </Card>
 
+        <Card>
+          <div className="flex justify-between items-center mb-3">
+            <Bone className="h-5 w-20" />
+            <Bone className="h-6 w-24" />
+          </div>
+          <div className="space-y-3">
+            <Bone className="h-12 w-full" />
+            <Bone className="h-12 w-full" />
+          </div>
+        </Card>
+
         <div className="space-y-3">
           <Bone className="h-5 w-28" />
           <Bone className="h-10 w-full" />

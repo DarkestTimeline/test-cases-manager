@@ -6,6 +6,12 @@
  * real usage. Real `profiles` rows are left untouched and reused for
  * `started_by`.
  *
+ * Also adds a few sample devices (user_devices) to every active profile that
+ * has none yet, and records a random subset of the tester's devices on each
+ * seeded run (test_runs.devices). Devices that already exist are never wiped
+ * or changed. Needs the user_devices table and the test_runs.devices column
+ * (migrations 006 and 007).
+ *
  * Creates four projects, each with its own modules, cases, suites and runs:
  *   DEMO     Demo Storefront         the original demo data (web)
  *   DEMOIOS  Demo Storefront — iOS   a platform variant of the same product
@@ -339,6 +345,37 @@ const RUN_PROFILES = [
 const PRIORITY_WEIGHTS = [['medium', 40], ['high', 30], ['low', 20], ['critical', 10]];
 const FALLBACK_TESTER_NAMES = ['Alex Rivera', 'Jordan Lee', 'Sam Patel', 'Casey Morgan'];
 
+// Sample devices handed out to users who have none. Fields match user_devices.
+const DEVICE_POOL = [
+  { name: 'iPhone 15 Pro', device_type: 'phone', cpu: 'Apple A17 Pro', gpu: 'Apple 6-core GPU', ram: '8 GB', os: 'iOS 18.2', notes: null },
+  { name: 'iPhone 13', device_type: 'phone', cpu: 'Apple A15 Bionic', gpu: 'Apple 4-core GPU', ram: '4 GB', os: 'iOS 17.7', notes: 'Older device, kept for regression checks' },
+  { name: 'Pixel 8', device_type: 'phone', cpu: 'Google Tensor G3', gpu: 'Mali-G715', ram: '8 GB', os: 'Android 15', notes: null },
+  { name: 'Galaxy S23', device_type: 'phone', cpu: 'Snapdragon 8 Gen 2', gpu: 'Adreno 740', ram: '8 GB', os: 'Android 14', notes: null },
+  { name: 'Galaxy A54', device_type: 'phone', cpu: 'Exynos 1380', gpu: 'Mali-G68', ram: '6 GB', os: 'Android 14', notes: 'Mid-range reference device' },
+  { name: 'iPad Air (M2)', device_type: 'tablet', cpu: 'Apple M2', gpu: 'Apple 9-core GPU', ram: '8 GB', os: 'iPadOS 18.1', notes: null },
+  { name: 'Galaxy Tab S9', device_type: 'tablet', cpu: 'Snapdragon 8 Gen 2', gpu: 'Adreno 740', ram: '12 GB', os: 'Android 14', notes: null },
+  { name: 'MacBook Pro 14"', device_type: 'laptop', cpu: 'Apple M3 Pro', gpu: 'Apple 14-core GPU', ram: '18 GB', os: 'macOS 15.1', notes: null },
+  { name: 'Dell XPS 15', device_type: 'laptop', cpu: 'Intel Core i7-13700H', gpu: 'NVIDIA RTX 4050', ram: '32 GB', os: 'Windows 11 23H2', notes: null },
+  { name: 'ThinkPad T14', device_type: 'laptop', cpu: 'AMD Ryzen 5 PRO 7540U', gpu: 'Radeon 740M', ram: '16 GB', os: 'Windows 11 24H2', notes: null },
+  { name: 'QA Workstation', device_type: 'desktop', cpu: 'Intel Core i5-13600K', gpu: 'NVIDIA RTX 3060', ram: '32 GB', os: 'Windows 11 23H2', notes: 'Shared team machine' },
+  { name: 'Linux Workstation', device_type: 'desktop', cpu: 'AMD Ryzen 9 5900X', gpu: 'NVIDIA RTX 3070', ram: '64 GB', os: 'Ubuntu 24.04', notes: null },
+];
+
+// What the app saves on a run: a copy of the device's details, not a link.
+const deviceSnapshot = ({ name, device_type, cpu, gpu, ram, os, notes }) => ({
+  name, device_type, cpu, gpu, ram, os, notes,
+});
+
+// Devices a seeded run "used": usually all of the tester's devices, sometimes
+// only some, and now and then none (the tester unticked everything).
+function pickRunDevices(devices) {
+  if (!devices.length) return [];
+  const roll = Math.random();
+  const chosen =
+    roll < 0.08 ? [] : roll < 0.55 ? devices : shuffle(devices).slice(0, randInt(1, devices.length));
+  return chosen.map(deviceSnapshot);
+}
+
 // Fixed id for DEMO so the temporary column defaults from the Session 2
 // migration (if you haven't removed them yet) keep pointing at a real project.
 const DEMO_PROJECT_ID = 'd3a0d3a0-0000-4000-8000-000000000001';
@@ -416,6 +453,40 @@ async function wipeAll() {
     if (error) throw new Error(`Failed wiping ${table}: ${error.message}`);
     console.log(`  cleared ${table}`);
   }
+}
+
+// ---------- devices ----------
+
+// Gives every active profile that has no devices 2-4 sample ones. Devices a
+// user already has are left alone. Returns a Map of profile id -> devices.
+async function seedDevices(profiles) {
+  const byProfile = new Map(profiles.map((p) => [p.id, []]));
+  if (!profiles.length) return byProfile;
+
+  const { data: existing, error: readError } = await supabase
+    .from('user_devices')
+    .select('*')
+    .in('user_id', profiles.map((p) => p.id))
+    .order('created_at', { ascending: true });
+  if (readError) {
+    throw new Error(`Could not read user_devices (apply migrations 006 and 007 first): ${readError.message}`);
+  }
+  existing.forEach((device) => byProfile.get(device.user_id)?.push(device));
+
+  const toInsert = [];
+  for (const profile of profiles) {
+    if (byProfile.get(profile.id).length > 0) continue;
+    for (const device of shuffle(DEVICE_POOL).slice(0, randInt(2, 4))) {
+      toInsert.push({ user_id: profile.id, ...device });
+    }
+  }
+  if (toInsert.length) {
+    const { data: inserted, error: insertError } = await supabase.from('user_devices').insert(toInsert).select();
+    if (insertError) throw new Error(`user_devices insert failed: ${insertError.message}`);
+    inserted.forEach((device) => byProfile.get(device.user_id).push(device));
+  }
+  console.log(`Devices: ${existing.length} existing kept, ${toInsert.length} sample device(s) added`);
+  return byProfile;
 }
 
 // ---------- seed steps (all scoped to one project) ----------
@@ -542,7 +613,7 @@ async function seedSuiteCases(project, def, suites, testCases) {
   return suiteCaseMap;
 }
 
-async function seedRunsAndResults(project, def, suites, suiteCaseMap, profiles, blocksById) {
+async function seedRunsAndResults(project, def, suites, suiteCaseMap, profiles, blocksById, devicesByProfile) {
   const runRows = [];
   const runMeta = []; // parallel array: { cases }
 
@@ -568,6 +639,8 @@ async function seedRunsAndResults(project, def, suites, suiteCaseMap, profiles, 
         build_version: rand(def.buildVersions),
         outcome: null, // set after results are known, for completed runs
         started_by: profile?.id ?? null,
+        // Archived projects keep null, like runs from before devices existed.
+        devices: def.archived || !profile ? null : pickRunDevices(devicesByProfile.get(profile.id) ?? []),
       });
       runMeta.push({ cases });
     }
@@ -658,7 +731,7 @@ function expandForRun(steps, blocksById) {
   });
 }
 
-async function seedProject(def, profiles) {
+async function seedProject(def, profiles, devicesByProfile) {
   console.log(`\n=== ${def.code} — ${def.name}${def.archived ? ' (archived)' : ''} ===`);
   const project = await insertProject(def);
   const modules = await seedModules(project, def);
@@ -668,7 +741,7 @@ async function seedProject(def, profiles) {
   await seedModuleCases(project, modules, testCases);
   const suites = await seedSuites(project, def);
   const suiteCaseMap = await seedSuiteCases(project, def, suites, testCases);
-  await seedRunsAndResults(project, def, suites, suiteCaseMap, profiles, blocksById);
+  await seedRunsAndResults(project, def, suites, suiteCaseMap, profiles, blocksById, devicesByProfile);
 }
 
 // ---------- safety check ----------
@@ -679,7 +752,8 @@ async function confirmDestructive() {
   console.log('\nEvery project is deleted first, including any you created in the app.');
   console.log(`It then creates: ${PROJECT_DEFS.map((d) => d.code).join(', ')}`);
   console.log(`\nTarget Supabase project: ${SUPABASE_URL}`);
-  console.log('(profiles / real users are left untouched)\n');
+  console.log('(profiles / real users are left untouched, and so are their existing devices;');
+  console.log(' sample devices are only added for users who have none)\n');
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const answer = await rl.question('Type "yes" to continue: ');
@@ -708,9 +782,10 @@ async function main() {
   }
 
   await wipeAll();
+  const devicesByProfile = await seedDevices(profiles);
 
   for (const def of PROJECT_DEFS) {
-    await seedProject(def, profiles);
+    await seedProject(def, profiles, devicesByProfile);
   }
 
   console.log('\nSeed complete.');

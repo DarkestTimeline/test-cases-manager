@@ -7,10 +7,11 @@ import Modal from "./Modal";
 import FormSubmitButton from "./FormSubmitButton";
 import Field from "@/components/Field";
 import { PlayIcon } from "./icons";
+import DevicePicker from "./DevicePicker";
 
 // The form inside the dialog. startRun reports problems (an empty suite, a
 // database error) as { error }, which is shown here instead of a crash page.
-function StartRunForm({ suites, suiteId, onClose }) {
+function StartRunForm({ suites, devices, suiteId, onClose }) {
   const [state, formAction] = useActionState(startRun, { error: null });
   const runnable = suites.filter((suite) => suite.caseCount > 0);
 
@@ -66,6 +67,7 @@ function StartRunForm({ suites, suiteId, onClose }) {
           className="w-full border rounded p-2"
         />
       </Field>
+      <DevicePicker devices={devices} />
       {state?.error && (
         <p role="alert" className="text-danger text-sm">
           {state.error}
@@ -93,6 +95,7 @@ export default function StartRunButton({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [suites, setSuites] = useState(null); // null while loading
+  const [devices, setDevices] = useState([]);
   const [loadError, setLoadError] = useState(null);
 
   async function open() {
@@ -101,7 +104,10 @@ export default function StartRunButton({
     setLoadError(null);
     const result = await getProjectSuites(projectCode);
     if (result.error) setLoadError(result.error);
-    else setSuites(result.suites);
+    else {
+      setSuites(result.suites);
+      setDevices(result.devices ?? []);
+    }
   }
 
   function close() {
@@ -148,7 +154,12 @@ export default function StartRunButton({
               No suites exist in this project yet — create one first.
             </p>
           ) : (
-            <StartRunForm suites={suites} suiteId={suiteId} onClose={close} />
+            <StartRunForm
+              suites={suites}
+              devices={devices}
+              suiteId={suiteId}
+              onClose={close}
+            />
           )}
         </Modal>
       )}

@@ -220,3 +220,60 @@ export const MoreIcon = (p) => (
     <circle cx="19" cy="12" r="1.4" fill="currentColor" />
   </Svg>
 );
+
+export const PhoneIcon = (p) => (
+  <Svg {...p}>
+    <rect x="7" y="2.5" width="10" height="19" rx="2" />
+    <path d="M11 18.5h2" />
+  </Svg>
+);
+
+export const TabletIcon = (p) => (
+  <Svg {...p}>
+    <rect x="4.5" y="3" width="15" height="18" rx="2" />
+    <path d="M11 18h2" />
+  </Svg>
+);
+
+export const LaptopIcon = (p) => (
+  <Svg {...p}>
+    <rect x="5" y="5" width="14" height="10" rx="1.5" />
+    <path d="M3 19h18" />
+  </Svg>
+);
+
+export const DesktopIcon = (p) => (
+  <Svg {...p}>
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <path d="M8 20h8M12 16v4" />
+  </Svg>
+);
+
+export const CpuIcon = (p) => (
+  <Svg {...p}>
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+    <rect x="9.5" y="9.5" width="5" height="5" rx="0.5" />
+    <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />
+  </Svg>
+);
+
+export const EditIcon = (p) => (
+  <Svg {...p}>
+    <path d="M4 20h4L19 9l-4-4L4 16z" />
+  </Svg>
+);
+
+export const TrashIcon = (p) => (
+  <Svg {...p}>
+    <path d="M4 7h16" />
+    <path d="M10 11v6M14 11v6" />
+    <path d="M6 7l1 13h10l1-13" />
+    <path d="M9 7V4h6v3" />
+  </Svg>
+);
+
+export const CheckIcon = (p) => (
+  <Svg {...p}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Svg>
+);

@@ -36,6 +36,21 @@ export default function Loading() {
               ))}
             </div>
           </Card>
+          <Card className="space-y-3">
+            <div className="flex justify-between gap-2">
+              <Bone className="h-4 w-16" />
+              <Bone className="h-4 w-32" />
+            </div>
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div key={i} className="flex gap-3">
+                <Bone className="h-8 w-8" />
+                <div className="flex-1 space-y-1.5">
+                  <Bone className="h-4 w-1/2" />
+                  <Bone className="h-3.5 w-full" />
+                </div>
+              </div>
+            ))}
+          </Card>
           <Card className="hidden lg:block">
             <Bone className="h-4 w-full" />
             <Bone className="mt-1.5 h-4 w-3/5" />

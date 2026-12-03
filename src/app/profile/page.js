@@ -4,7 +4,8 @@ import ProfileForms from "./ProfileForms";
 import Badge from "@/components/Badge";
 import Card from "@/components/Card";
 import { formatStatusLabel } from "@/lib/formatLabel";
-import { PAGE } from '@/lib/pageWidths'
+import { PAGE } from "@/lib/pageWidths";
+import DevicesCard from "./DevicesCard";
 
 export const metadata = { title: "Profile" };
 
@@ -23,6 +24,11 @@ export default async function ProfilePage() {
     .from("test_runs")
     .select("*", { count: "exact", head: true })
     .eq("started_by", user.id);
+  const { data: devices } = await supabase
+    .from("user_devices")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: true });
 
   return (
     <main className={PAGE.medium}>
@@ -58,6 +64,8 @@ export default async function ProfilePage() {
             </div>
           </dl>
         </Card>
+
+        <DevicesCard devices={devices ?? []} />
 
         <ProfileForms displayName={profile.display_name} />
       </div>
