@@ -96,23 +96,9 @@ export async function startRun(prevState, formData) {
     .eq("id", user.id)
     .single();
 
-  // The devices ticked in the dialog. They are read from the database (only
-  // this user's own, whatever the form sent) and copied into the run as they
-  // are right now.
-  const deviceIds = formData.getAll("deviceId").map(parseIdParam).filter(Boolean);
-  let devices = [];
-  if (deviceIds.length > 0) {
-    const { data: deviceRows, error: devicesError } = await supabase
-      .from("user_devices")
-      .select("*")
-      .eq("user_id", user.id)
-      .in("id", deviceIds)
-      .order("created_at", { ascending: true });
-    if (devicesError) {
-      return { error: `Could not read your devices: ${devicesError.message}` };
-    }
-    devices = deviceRows.map(deviceSnapshot);
-  }
+  const selected = await readSelectedDevices(supabase, user.id, formData);
+  if (selected.error) return { error: selected.error };
+  const devices = selected.devices;
 
   // Archived test cases stay linked to their suites but are not run.
   const { data: linkedCases, error: linkedError } = await supabase
@@ -237,6 +223,65 @@ export async function cancelRun(formData) {
 
   revalidatePath(RUN_PATH, "page");
   revalidatePath(LIST_PATH, "page");
+}
+
+// The devices ticked in a form, as copies to store on a run. They are read from
+// the database (only this user's own, whatever the form sent) and copied as
+// they are right now. Returns { devices } or { error }.
+async function readSelectedDevices(supabase, userId, formData) {
+  const deviceIds = formData.getAll("deviceId").map(parseIdParam).filter(Boolean);
+  if (deviceIds.length === 0) return { devices: [] };
+
+  const { data: rows, error } = await supabase
+    .from("user_devices")
+    .select("*")
+    .eq("user_id", userId)
+    .in("id", deviceIds)
+    .order("created_at", { ascending: true });
+  if (error) return { error: `Could not read your devices: ${error.message}` };
+  return { devices: rows.map(deviceSnapshot) };
+}
+
+// Replaces the devices saved on a run (in progress, completed or cancelled).
+// Only the tester who started the run may do this. Used with useActionState.
+export async function updateRunDevices(prevState, formData) {
+  const runId = parseIdParam(formData.get("runId"));
+  if (!runId) {
+    return { error: "This run could not be identified. Reload the page and try again." };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "You are signed out. Sign in again and retry." };
+
+  const { data: run } = await supabase
+    .from("test_runs")
+    .select("started_by")
+    .eq("id", runId)
+    .maybeSingle();
+  if (!run) return { error: "This run no longer exists." };
+  if (run.started_by !== user.id) {
+    return { error: "Only the tester who started this run can change its devices." };
+  }
+
+  const selected = await readSelectedDevices(supabase, user.id, formData);
+  if (selected.error) return { error: selected.error };
+
+  const { data: updated, error } = await supabase
+    .from("test_runs")
+    .update({ devices: selected.devices })
+    .eq("id", runId)
+    .select("id");
+  if (error) return { error: `Could not save the devices: ${error.message}` };
+  if (!updated || updated.length === 0) {
+    return { error: "The devices could not be saved. This run may be locked." };
+  }
+
+  revalidatePath(RUN_PATH, "page");
+  // savedAt differs on every save, so the dialog can tell a new save happened.
+  return { error: null, savedAt: Date.now() };
 }
 
 // Returns { ok: true }, or { error } with a message the page can show: a thrown

@@ -13,6 +13,7 @@ import BackLink from "@/components/BackLink";
 import ProgressBar from "@/components/ProgressBar";
 import Card from "@/components/Card";
 import DevicesPanel from "@/components/DevicesPanel";
+import EditRunDevices from "@/components/EditRunDevices";
 import LocalTime from "@/components/LocalTime";
 import { PAGE } from "@/lib/pageWidths";
 
@@ -116,6 +117,19 @@ export default async function RunDetail({ params }) {
       .order("position"),
   ]);
   if (!run) notFound();
+
+  // The tester who started the run can change its devices, from their own list.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const canEditDevices = !!user && run.started_by === user.id;
+  const { data: myDevices } = canEditDevices
+    ? await supabase
+        .from("user_devices")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: true })
+    : { data: [] };
 
   const counts = {
     pass: results.filter((r) => r.status === "pass").length,
@@ -242,7 +256,18 @@ export default async function RunDetail({ params }) {
             </dl>
           </Card>
 
-          <DevicesPanel devices={run.devices} />
+          <DevicesPanel
+            devices={run.devices}
+            editor={
+              canEditDevices ? (
+                <EditRunDevices
+                  runId={run.id}
+                  devices={myDevices ?? []}
+                  current={run.devices}
+                />
+              ) : null
+            }
+          />
 
           {isActive && (
             <div className="hidden lg:block">

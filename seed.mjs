@@ -362,8 +362,8 @@ const DEVICE_POOL = [
 ];
 
 // What the app saves on a run: a copy of the device's details, not a link.
-const deviceSnapshot = ({ name, device_type, cpu, gpu, ram, os, notes }) => ({
-  name, device_type, cpu, gpu, ram, os, notes,
+const deviceSnapshot = ({ id, name, device_type, cpu, gpu, ram, os, notes }) => ({
+  device_id: id, name, device_type, cpu, gpu, ram, os, notes,
 });
 
 // Devices a seeded run "used": usually all of the tester's devices, sometimes

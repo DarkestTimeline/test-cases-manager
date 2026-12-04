@@ -15,6 +15,8 @@ export function deviceSummary(device) {
 // is independent: editing or deleting the device later does not change it.
 export function deviceSnapshot(device) {
   return {
+    // Which device this is a copy of, so a rename does not break the link.
+    device_id: device.id,
     name: device.name,
     device_type: device.device_type,
     cpu: device.cpu,

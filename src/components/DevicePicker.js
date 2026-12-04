@@ -12,10 +12,11 @@ const DEFAULT_HINT =
 // Chips for choosing which of the user's devices a run uses. Every device
 // starts selected. Each selected chip is a checkbox named "deviceId", so the
 // form submits exactly the selected ones.
-export default function DevicePicker({ devices }) {
+export default function DevicePicker({ devices, selectedIds }) {
   const labelId = useId();
+  // Everything is selected unless the caller says which devices to start with.
   const [selected, setSelected] = useState(
-    () => new Set(devices.map((device) => device.id)),
+    () => new Set(selectedIds ?? devices.map((device) => device.id)),
   );
   const [activeId, setActiveId] = useState(null);
 
@@ -99,7 +100,7 @@ export default function DevicePicker({ devices }) {
                 className="peer sr-only"
               />
               <span
-                className={`inline-flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-1 ${
+                className={`inline-flex min-h-9 cursor-pointer select-none items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-1 ${
                   isOn
                     ? "border-primary bg-primary text-white"
                     : "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
