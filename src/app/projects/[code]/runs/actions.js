@@ -10,6 +10,7 @@ import { blockIdsIn, cleanSteps, expandSteps, normalizeSteps } from "@/lib/steps
 import { fetchBlocksById } from "@/lib/stepBlocks";
 import { cleanStoredRichText } from "@/lib/richText";
 import { deviceSnapshot } from "@/lib/deviceFormat";
+import { STEP_STATUSES } from "@/lib/stepResults";
 
 const LIST_PATH = "/projects/[code]/runs";
 const RUN_PATH = "/projects/[code]/runs/[id]";
@@ -263,7 +264,9 @@ export async function updateResult({ resultId, status, notes, runId }) {
   const { data: updated, error } = await supabase
     .from("run_results")
     // Notes are rich text: stored as clean JSON, or plain text for older notes.
-    .update({ status, notes: cleanStoredRichText(notes) })
+    // Setting the case result by hand takes it over from the step results
+    // (marking a step again hands it back).
+    .update({ status, status_overridden: true, notes: cleanStoredRichText(notes) })
     .eq("id", resultId)
     .eq("test_run_id", runId)
     .select("id");
@@ -274,4 +277,64 @@ export async function updateResult({ resultId, status, notes, runId }) {
 
   revalidatePath(RUN_PATH, "page");
   return { ok: true };
+}
+
+// Saves only the note of a result, so that saving a note can never change the
+// result itself. Returns { ok: true } or { error }.
+export async function updateResultNotes({ resultId, runId, notes }) {
+  if (!parseIdParam(resultId) || !parseIdParam(runId)) {
+    return { error: "This result could not be identified. Reload the page." };
+  }
+
+  const supabase = await createClient();
+  const { data: run } = await supabase
+    .from("test_runs")
+    .select("status")
+    .eq("id", runId)
+    .single();
+  if (run?.status !== "in_progress") {
+    return { error: "This run is locked and cannot be edited." };
+  }
+
+  const { data: updated, error } = await supabase
+    .from("run_results")
+    .update({ notes: cleanStoredRichText(notes) })
+    .eq("id", resultId)
+    .eq("test_run_id", runId)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!updated || updated.length === 0) {
+    return { error: "That result does not belong to this run." };
+  }
+
+  revalidatePath(RUN_PATH, "page");
+  return { ok: true };
+}
+
+// Sets (or, with status null, clears) the result of one step of a test case in
+// a run. The database function set_step_result() saves it and rolls the case
+// status up from its steps in one atomic call; the new case status comes back
+// as { ok: true, status }, or { error } with a message the page can show.
+export async function updateStepResult({ resultId, runId, stepId, status }) {
+  if (status !== null && !STEP_STATUSES.includes(status)) {
+    return { error: "That is not a valid result status." };
+  }
+  if (!parseIdParam(resultId) || !parseIdParam(runId)) {
+    return { error: "This result could not be identified. Reload the page." };
+  }
+  if (typeof stepId !== "string" || stepId.length === 0 || stepId.length > 64) {
+    return { error: "This step could not be identified. Reload the page." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("set_step_result", {
+    p_result_id: resultId,
+    p_run_id: runId,
+    p_step_id: stepId,
+    p_status: status,
+  });
+  if (error) return { error: error.message };
+
+  revalidatePath(RUN_PATH, "page");
+  return { ok: true, status: data };
 }

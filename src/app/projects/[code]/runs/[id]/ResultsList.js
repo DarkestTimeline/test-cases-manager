@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { updateResult } from "../actions";
-import { STATUS_STYLES, RUN_STATUS_STYLES } from "@/lib/badgeStyles";
+import { updateResult, updateResultNotes, updateStepResult } from "../actions";
+import { STATUS_STYLES, RUN_STATUS_STYLES, RESOLVED_ACCENT } from "@/lib/badgeStyles";
 import Button from "@/components/Button";
 import Badge from "@/components/Badge";
-import StepsView from "@/components/StepsView";
+import { visibleSteps } from "@/components/StepsView";
+import RunSteps, { ResultButtons } from "./RunSteps";
+import { rollupStepStatus } from "@/lib/stepResults";
 import RichTextEditor from "@/components/RichTextEditor";
 import RichTextView from "@/components/RichTextView";
 import { isRichTextEmpty } from "@/lib/richText";
@@ -172,7 +174,7 @@ export default function ResultsList({
     <div className="space-y-6">
       {!isLocked && (
         <p className="text-xs text-slate-400">
-          Tip: hover a test case and press{" "}
+          Tip: hover a step (or a test case) and press{" "}
           <kbd className="px-1 py-0.5 bg-slate-100 rounded border text-slate-600">
             P
           </kbd>{" "}
@@ -185,7 +187,7 @@ export default function ResultsList({
           <kbd className="px-1 py-0.5 bg-slate-100 rounded border text-slate-600">
             S
           </kbd>{" "}
-          to mark it quickly.
+          to mark it quickly. Pressing a step's current result again clears it.
         </p>
       )}
 
@@ -209,13 +211,6 @@ export default function ResultsList({
 
 const SHORTCUT_MAP = { p: "pass", f: "fail", b: "blocked", s: "skipped" };
 
-const RESOLVED_ACCENT = {
-  pass: "border-l-4 border-l-success bg-success/5",
-  fail: "border-l-4 border-l-danger bg-danger/5",
-  blocked: "border-l-4 border-l-warning bg-warning/5",
-  skipped: "border-l-4 border-l-skip bg-skip/5",
-};
-
 const OFFLINE_MESSAGE =
   "Could not reach the server. Check your connection and try again.";
 
@@ -226,7 +221,25 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
   const [isHovered, setIsHovered] = useState(false);
   const [saveError, setSaveError] = useState(null);
 
-  // Saves to the server. Returns an error message, or null when it worked.
+  // Per-step results. The case status follows from them (rolled up here for
+  // an instant screen update, and by the database for the saved value) until
+  // the case result is set by hand.
+  const steps = useMemo(() => visibleSteps(result.steps), [result.steps]);
+  const hasSteps = steps.length > 0;
+  const [stepResults, setStepResults] = useState(result.step_results ?? {});
+  const [overridden, setOverridden] = useState(Boolean(result.status_overridden));
+  const [hoveredStepId, setHoveredStepId] = useState(null);
+  const [showManual, setShowManual] = useState(false);
+  const latestStepRequest = useRef(0);
+
+  // A failed save: refresh when the run was finished or cancelled elsewhere.
+  function errorMessage(outcome) {
+    if (/locked/i.test(outcome.error)) router.refresh();
+    return outcome.error;
+  }
+
+  // Saves the case result to the server. Returns an error message, or null
+  // when it worked.
   async function save(nextStatus, nextNotes) {
     let outcome;
     try {
@@ -239,38 +252,112 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
     } catch {
       return OFFLINE_MESSAGE;
     }
-    if (outcome?.error) {
-      // Most likely the run was finished or cancelled elsewhere: bring this
-      // page up to date.
-      if (/locked/i.test(outcome.error)) router.refresh();
-      return outcome.error;
-    }
-    return null;
+    return outcome?.error ? errorMessage(outcome) : null;
   }
 
+  // Saves the note only. Returns an error message, or null when it worked.
+  async function saveNote(nextNotes) {
+    let outcome;
+    try {
+      outcome = await updateResultNotes({
+        resultId: result.id,
+        runId,
+        notes: nextNotes,
+      });
+    } catch {
+      return OFFLINE_MESSAGE;
+    }
+    return outcome?.error ? errorMessage(outcome) : null;
+  }
+
+  // Sets the case result by hand (the case buttons, or a key pressed while no
+  // step is hovered).
   const handleStatusClick = useCallback(
     async (newStatus) => {
       if (isLocked) return;
       const previous = status;
+      const previousOverridden = overridden;
       setStatus(newStatus);
+      setOverridden(true);
       setSaveError(null);
       onStatusChange?.(result.id, newStatus);
       const error = await save(newStatus, notes);
       if (error) {
         // Not saved: put the card, and the counts above it, back as they were.
         setStatus(previous);
+        setOverridden(previousOverridden);
         onStatusChange?.(result.id, previous);
         setSaveError(error);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isLocked, status, notes, result.id, runId, onStatusChange],
+    [isLocked, status, overridden, notes, result.id, runId, onStatusChange],
+  );
+
+  // Sets one step's result (clicking the current result again clears it). The
+  // screen follows at once; the database answers with the saved case status.
+  const handleStepClick = useCallback(
+    async (stepId, requested) => {
+      if (isLocked) return;
+      const next = stepResults[stepId]?.status === requested ? null : requested;
+
+      const previous = { stepResults, status, overridden };
+      const nextResults = { ...stepResults };
+      if (next) nextResults[stepId] = { status: next };
+      else delete nextResults[stepId];
+      const nextStatus = rollupStepStatus(steps, nextResults);
+
+      setStepResults(nextResults);
+      setStatus(nextStatus);
+      setOverridden(false);
+      setSaveError(null);
+      onStatusChange?.(result.id, nextStatus);
+
+      const requestNumber = ++latestStepRequest.current;
+      let outcome;
+      try {
+        outcome = await updateStepResult({
+          resultId: result.id,
+          runId,
+          stepId,
+          status: next,
+        });
+      } catch {
+        outcome = { error: OFFLINE_MESSAGE };
+      }
+
+      if (outcome?.error) {
+        const message = errorMessage(outcome);
+        // Only the newest click is put back; an older one that failed while a
+        // newer one was already shown just reports the problem.
+        if (requestNumber === latestStepRequest.current) {
+          setStepResults(previous.stepResults);
+          setStatus(previous.status);
+          setOverridden(previous.overridden);
+          onStatusChange?.(result.id, previous.status);
+        }
+        setSaveError(message);
+        return;
+      }
+
+      // The saved status wins if it differs from the one worked out here.
+      if (
+        requestNumber === latestStepRequest.current &&
+        outcome.status &&
+        outcome.status !== nextStatus
+      ) {
+        setStatus(outcome.status);
+        onStatusChange?.(result.id, outcome.status);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLocked, stepResults, status, overridden, steps, result.id, runId, onStatusChange],
   );
 
   async function handleSaveNotes() {
     if (isLocked) return;
     setSaveError(null);
-    const error = await save(status, notes);
+    const error = await saveNote(notes);
     if (error) setSaveError(`The note was not saved: ${error}`);
   }
 
@@ -284,20 +371,24 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
       if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
 
       const newStatus = SHORTCUT_MAP[e.key.toLowerCase()];
-      if (newStatus) {
-        handleStatusClick(newStatus);
-      }
+      if (!newStatus) return;
+      // A hovered step takes the key; otherwise it marks the whole case.
+      if (hoveredStepId) handleStepClick(hoveredStepId, newStatus);
+      else handleStatusClick(newStatus);
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isHovered, isLocked, handleStatusClick]);
+  }, [isHovered, isLocked, hoveredStepId, handleStatusClick, handleStepClick]);
 
   return (
     <li
       onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className={`border rounded-lg p-4 transition-shadow transition-colors ${RESOLVED_ACCENT[status] || ""} ${isHovered && !isLocked ? "ring-2 ring-primary" : ""}`}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        setHoveredStepId(null);
+      }}
+      className={`border rounded-lg p-4 transition-shadow transition-colors ${RESOLVED_ACCENT[status] || ""} ${isHovered && !isLocked && !hoveredStepId ? "ring-2 ring-primary" : ""}`}
     >
       <div className="flex justify-between items-start gap-3">
         <h2 className="text-base font-semibold text-slate-900">
@@ -313,9 +404,16 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
         </Badge>
       </div>
 
-      {Array.isArray(result.steps) && result.steps.length > 0 ? (
+      {hasSteps ? (
         <div className="mt-3">
-          <StepsView steps={result.steps} />
+          <RunSteps
+            steps={steps}
+            stepResults={stepResults}
+            isLocked={isLocked}
+            hoveredStepId={hoveredStepId}
+            onHoverStep={setHoveredStepId}
+            onStepStatus={handleStepClick}
+          />
         </div>
       ) : (
         <p className="mt-3 text-sm text-slate-400">
@@ -323,54 +421,41 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
         </p>
       )}
 
-      {!isLocked && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button
-            onClick={() => handleStatusClick("pass")}
-            disabled={isLocked}
-            variant="success"
-            size="sm"
-            className={
-              status === "pass" ? "ring-2 ring-offset-1 ring-success" : ""
-            }
-          >
-            Pass
-          </Button>
-          <Button
-            onClick={() => handleStatusClick("fail")}
-            disabled={isLocked}
-            variant="danger"
-            size="sm"
-            className={
-              status === "fail" ? "ring-2 ring-offset-1 ring-danger" : ""
-            }
-          >
-            Fail
-          </Button>
-          <Button
-            onClick={() => handleStatusClick("blocked")}
-            disabled={isLocked}
-            variant="warning"
-            size="sm"
-            className={
-              status === "blocked" ? "ring-2 ring-offset-1 ring-warning" : ""
-            }
-          >
-            Blocked
-          </Button>
-          <Button
-            onClick={() => handleStatusClick("skipped")}
-            disabled={isLocked}
-            variant="skip"
-            size="sm"
-            className={
-              status === "skipped" ? "ring-2 ring-offset-1 ring-skip" : ""
-            }
-          >
-            Skipped
-          </Button>
-        </div>
-      )}
+      {!isLocked &&
+        (hasSteps ? (
+          // The steps drive the case result, so setting it by hand is tucked
+          // away: a quiet line that opens the case buttons.
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3">
+            {showManual || overridden ? (
+              <>
+                <span className="text-xs text-slate-500">
+                  {overridden
+                    ? "Case result set by hand. Marking a step again goes back to the steps."
+                    : "Set the case result:"}
+                </span>
+                <ResultButtons status={status} onPick={handleStatusClick} label="Case result" />
+                {!overridden && (
+                  <Button variant="ghost" onClick={() => setShowManual(false)}>
+                    Cancel
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="text-xs text-slate-500">
+                  Case result follows the steps.
+                </span>
+                <Button variant="ghost" onClick={() => setShowManual(true)}>
+                  Set it by hand
+                </Button>
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="mt-3">
+            <ResultButtons status={status} onPick={handleStatusClick} label="Case result" />
+          </div>
+        ))}
 
       {saveError && (
         <p role="alert" className="mt-3 text-sm text-danger">
