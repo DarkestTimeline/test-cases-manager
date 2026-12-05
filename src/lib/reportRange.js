@@ -30,7 +30,7 @@ export function resolveRange({ weeks, startDate, endDate }) {
       rangeIsBackwards,
       weeksToShow,
       rangeStart: startDate,
-      rangeEnd: endDate ? `${endDate}T23:59:59` : null,
+      rangeEnd: endDate ? `${endDate}T23:59:59.999` : null,
       rangeShort,
       rangePhrase,
     };

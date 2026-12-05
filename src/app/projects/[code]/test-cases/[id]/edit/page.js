@@ -4,7 +4,7 @@ import { updateTestCase } from "../../actions";
 import TestCaseForm from "../../TestCaseForm";
 import BackLink from "@/components/BackLink";
 import { PAGE } from "@/lib/pageWidths";
-import { parseIdParam } from "@/lib/params";
+import { parseIdParam, readSearchParams } from "@/lib/params";
 import { DEFAULT_PRIORITY } from "@/lib/testCaseValidation";
 import { getProject, getActiveProjects } from "@/lib/project";
 import CloneToProjectButton from "@/components/CloneToProjectButton";
@@ -22,7 +22,7 @@ export default async function EditTestCase({ params, searchParams }) {
   const otherProjects = (await getActiveProjects()).filter(
     (p) => p.code !== project.code,
   );
-  const { notice } = await searchParams;
+  const { notice } = await readSearchParams(searchParams);
   const id = parseIdParam(rawId);
   if (!id) notFound();
 

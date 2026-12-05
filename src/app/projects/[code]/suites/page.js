@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { readSearchParams } from "@/lib/params";
 import Link from "next/link";
 import { formatId } from "@/lib/displayId";
 import { archiveSuite, restoreSuite } from "./actions";
@@ -24,7 +25,7 @@ export default async function SuitesList({ params, searchParams }) {
   const otherProjects = (await getActiveProjects()).filter(
     (p) => p.code !== project.code,
   );
-  const { archived, search, page } = await searchParams;
+  const { archived, search, page } = await readSearchParams(searchParams);
   const showingArchived = archived === "true";
   const currentPage = parsePage(page);
   const from = (currentPage - 1) * PAGE_SIZE;

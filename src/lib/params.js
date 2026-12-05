@@ -3,6 +3,17 @@ const UUID_PATTERN =
 
 const PROJECT_CODE_PATTERN = /^[A-Z0-9]{2,10}$/;
 
+// Next gives a repeated query parameter (?search=a&search=b) as an array.
+// Pages expect strings, so keep the first value of any repeated parameter.
+export async function readSearchParams(searchParams) {
+  const raw = (await searchParams) || {};
+  const result = {};
+  for (const [key, value] of Object.entries(raw)) {
+    result[key] = Array.isArray(value) ? value[0] : value;
+  }
+  return result;
+}
+
 export function parseIdParam(value) {
   return UUID_PATTERN.test(value || "") ? value : null;
 }

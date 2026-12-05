@@ -11,6 +11,14 @@ import { findProject, PROJECT_UNAVAILABLE_MESSAGE } from "@/lib/projectAction";
 const LIST_PATH = "/projects/[code]/suites";
 const DETAIL_PATH = "/projects/[code]/suites/[id]";
 
+// A copy that could not be filled would be left behind empty, so archive it.
+async function discardClone(supabase, id) {
+  await supabase
+    .from("suites")
+    .update({ archived_at: new Date().toISOString() })
+    .eq("id", id);
+}
+
 export async function createSuite(prevState, formData) {
   const values = readNameForm(formData);
   const fieldErrors = validateNameForm(values, "Suite");
@@ -117,6 +125,7 @@ export async function restoreSuite(formData) {
 export async function cloneSuite(formData) {
   const supabase = await createClient();
   const suiteId = formData.get("suiteId");
+  if (!parseIdParam(suiteId)) throw new Error("That suite could not be found.");
 
   // The copy stays in the same project as the original.
   const { data: source } = await supabase
@@ -138,11 +147,16 @@ export async function cloneSuite(formData) {
 
   if (error) throw new Error(error.message);
 
-  const { data: sourceCases } = await supabase
+  const { data: sourceCases, error: casesError } = await supabase
     .from("suite_cases")
     .select("test_case_id")
     .eq("suite_id", suiteId)
     .order("position");
+
+  if (casesError) {
+    await discardClone(supabase, clone.id);
+    throw new Error(casesError.message);
+  }
 
   if (sourceCases.length > 0) {
     const rowsToInsert = sourceCases.map((sc, index) => ({
@@ -154,7 +168,10 @@ export async function cloneSuite(formData) {
     const { error: insertError } = await supabase
       .from("suite_cases")
       .insert(rowsToInsert);
-    if (insertError) throw new Error(insertError.message);
+    if (insertError) {
+      await discardClone(supabase, clone.id);
+      throw new Error(insertError.message);
+    }
   }
 
   revalidatePath(LIST_PATH, "page");
@@ -167,6 +184,12 @@ export async function addTestCasesToSuite(formData) {
   const testCaseIds = formData.getAll("testCaseIds");
 
   if (testCaseIds.length === 0) return;
+  if (
+    !parseIdParam(suiteId) ||
+    !testCaseIds.every((id) => parseIdParam(id))
+  ) {
+    throw new Error("That selection could not be saved.");
+  }
 
   const { data: parent, error: parentError } = await supabase
     .from("suites")
@@ -175,18 +198,28 @@ export async function addTestCasesToSuite(formData) {
     .single();
   if (parentError || !parent) throw new Error("That suite could not be found.");
 
-  const { data: existing } = await supabase
+  // Cases already in the suite are skipped, so a double submit or a second tab
+  // cannot add the same case twice.
+  const { data: linked } = await supabase
     .from("suite_cases")
-    .select("position")
-    .eq("suite_id", suiteId)
-    .order("position", { ascending: false })
-    .limit(1);
+    .select("test_case_id, position")
+    .eq("suite_id", suiteId);
+
+  const alreadyLinked = new Set((linked ?? []).map((row) => row.test_case_id));
+  const newIds = [...new Set(testCaseIds)].filter(
+    (id) => !alreadyLinked.has(id),
+  );
+  if (newIds.length === 0) {
+    revalidatePath(DETAIL_PATH, "page");
+    return;
+  }
 
   const startPosition =
-    existing && existing.length > 0 ? existing[0].position + 1 : 0;
+    (linked ?? []).reduce((max, row) => Math.max(max, row.position ?? -1), -1) +
+    1;
 
   // The database refuses test cases from a different project.
-  const rowsToInsert = testCaseIds.map((testCaseId, index) => ({
+  const rowsToInsert = newIds.map((testCaseId, index) => ({
     project_id: parent.project_id,
     suite_id: suiteId,
     test_case_id: testCaseId,
@@ -212,12 +245,32 @@ export async function removeTestCaseFromSuite(formData) {
   revalidatePath(DETAIL_PATH, "page");
 }
 
+// Returns { error } instead of throwing so the sortable list can put the
+// order back and say so (a thrown message is hidden in production).
 export async function reorderSuiteCases(suiteId, orderedIds) {
-  const supabase = await createClient();
-  const updates = orderedIds.map((id, index) =>
-    supabase.from("suite_cases").update({ position: index }).eq("id", id),
-  );
-  await Promise.all(updates);
+  if (
+    !parseIdParam(suiteId) ||
+    !Array.isArray(orderedIds) ||
+    !orderedIds.every((id) => parseIdParam(id))
+  ) {
+    return { error: "That order could not be saved." };
+  }
 
+  const supabase = await createClient();
+  const results = await Promise.all(
+    orderedIds.map((id, index) =>
+      supabase
+        .from("suite_cases")
+        .update({ position: index })
+        .eq("id", id)
+        .eq("suite_id", suiteId),
+    ),
+  );
+
+  // Refresh either way: after a partial failure the page shows what was saved.
   revalidatePath(DETAIL_PATH, "page");
+  if (results.some((result) => result.error)) {
+    return { error: "Could not save the new order. Please try again." };
+  }
+  return { error: null };
 }

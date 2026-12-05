@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { readSearchParams } from "@/lib/params";
 import Link from "next/link";
 import { formatId } from "@/lib/displayId";
 import { archiveStepBlock, restoreStepBlock } from "./actions";
@@ -24,7 +25,7 @@ export default async function StepBlocksList({ params, searchParams }) {
     (p) => p.code !== project.code,
   );
   const supabase = await createClient();
-  const { archived, search, page } = await searchParams;
+  const { archived, search, page } = await readSearchParams(searchParams);
   const showingArchived = archived === "true";
   const currentPage = parsePage(page);
   const from = (currentPage - 1) * PAGE_SIZE;

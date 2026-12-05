@@ -9,7 +9,7 @@ import FormSubmitButton from "@/components/FormSubmitButton";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
 import { formatId } from "@/lib/displayId";
-import { parseIdParam, parseDateParam } from "@/lib/params";
+import { parseIdParam, parseDateParam, readSearchParams } from "@/lib/params";
 import { resolveRange } from "@/lib/reportRange";
 import { PAGE } from "@/lib/pageWidths";
 import { getProject } from "@/lib/project";
@@ -26,7 +26,7 @@ export default async function ReportsPage({ params: routeParams, searchParams })
   const { code } = await routeParams;
   const project = await getProject(code);
   const base = `/projects/${project.code}`;
-  const params = await searchParams;
+  const params = await readSearchParams(searchParams);
   const startDate = parseDateParam(params.startDate);
   const endDate = parseDateParam(params.endDate);
   const suiteId = parseIdParam(params.suiteId);

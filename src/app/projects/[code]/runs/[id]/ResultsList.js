@@ -369,6 +369,9 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
       // Typing in a field (the rich text note editor is contenteditable) must
       // not count as a Pass / Fail shortcut.
       if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
+      // Ctrl+F (find), Ctrl+S, Ctrl+P and friends belong to the browser, and a
+      // held key would keep toggling the result.
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
 
       const newStatus = SHORTCUT_MAP[e.key.toLowerCase()];
       if (!newStatus) return;

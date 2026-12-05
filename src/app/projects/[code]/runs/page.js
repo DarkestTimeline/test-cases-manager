@@ -7,7 +7,7 @@ import {
 } from "@/lib/badgeStyles";
 import { formatId } from "@/lib/displayId";
 import { formatStatusLabel } from "@/lib/formatLabel";
-import { parseIdParam, parseDateParam } from "@/lib/params";
+import { parseIdParam, parseDateParam, readSearchParams } from "@/lib/params";
 import Button from "@/components/Button";
 import LocalTime from "@/components/LocalTime";
 import AutoSubmitForm from "@/components/AutoSubmitForm";
@@ -39,9 +39,11 @@ export default async function RunsDashboard({ params, searchParams }) {
     startDate: startParam,
     endDate: endParam,
     page,
-    mine,
+    mine: mineParam,
     outcome,
-  } = await searchParams;
+  } = await readSearchParams(searchParams);
+  // Only the exact value the filter writes counts (?mine=false is not "mine").
+  const mine = mineParam === "true";
 
   const suiteId = parseIdParam(suiteParam);
   const testerId = parseIdParam(testerParam);
@@ -78,7 +80,7 @@ export default async function RunsDashboard({ params, searchParams }) {
   if (testerId) query = query.eq("started_by", testerId);
   if (mine && currentUserId) query = query.eq("started_by", currentUserId);
   if (startDate) query = query.gte("started_at", startDate);
-  if (endDate) query = query.lte("started_at", `${endDate}T23:59:59`);
+  if (endDate) query = query.lte("started_at", `${endDate}T23:59:59.999`);
   if (outcome) query = query.eq("outcome", outcome);
 
   const { data: runs, error, count } = await query;

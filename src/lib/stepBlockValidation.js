@@ -1,7 +1,7 @@
 // Reading and validating the Step Block form. Pure JavaScript, so it runs in
 // server actions and in tests alike.
 
-import { normalizeSteps, readStepsField, validateSteps } from "./steps";
+import { isBlockRef, normalizeSteps, readStepsField, validateSteps } from "./steps";
 
 function clean(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -11,7 +11,10 @@ export function readStepBlockForm(formData) {
   const { steps, error: stepsError } = readStepsField(formData, "steps");
   return {
     title: clean(formData.get("title")),
-    steps,
+    // A Step Block holds plain steps only. The editor never offers block
+    // references here, so drop any that arrive (they would otherwise be copied
+    // into run snapshots as raw reference objects).
+    steps: steps.filter((step) => !isBlockRef(step)),
     stepsError,
   };
 }

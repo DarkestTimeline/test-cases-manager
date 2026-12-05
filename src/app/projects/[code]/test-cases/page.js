@@ -14,7 +14,7 @@ import { getProject, getActiveProjects } from "@/lib/project";
 import RowMenu from "@/components/RowMenu";
 import { describeSteps } from "@/lib/steps";
 import { parsePage } from "@/lib/pagination";
-import { parseIdParam } from "@/lib/params";
+import { parseIdParam, readSearchParams } from "@/lib/params";
 
 const PAGE_SIZE = 10;
 
@@ -28,7 +28,7 @@ export default async function TestCasesList({ params, searchParams }) {
     (p) => p.code !== project.code,
   );
   const supabase = await createClient();
-  const { archived, search, page, priority, moduleId } = await searchParams;
+  const { archived, search, page, priority, moduleId } = await readSearchParams(searchParams);
   const showingArchived = archived === "true";
   const currentPage = parsePage(page);
   const from = (currentPage - 1) * PAGE_SIZE;

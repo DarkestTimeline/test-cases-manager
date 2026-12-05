@@ -102,6 +102,7 @@ export default function SortableCaseList({
   remove,
 }) {
   const [linkedCases, setLinkedCases] = useState(initialLinkedCases);
+  const [saveError, setSaveError] = useState(null);
   const [prevInitialLinkedCases, setPrevInitialLinkedCases] =
     useState(initialLinkedCases);
 
@@ -126,10 +127,21 @@ export default function SortableCaseList({
     const reordered = arrayMove(linkedCases, oldIndex, newIndex);
 
     setLinkedCases(reordered);
-    await reorder(
-      parentId,
-      reordered.map((lc) => lc.id),
-    );
+    setSaveError(null);
+
+    let result;
+    try {
+      result = await reorder(
+        parentId,
+        reordered.map((lc) => lc.id),
+      );
+    } catch {
+      result = { error: "Could not save the new order. Please try again." };
+    }
+    if (result?.error) {
+      setLinkedCases(linkedCases);
+      setSaveError(result.error);
+    }
   }
 
   if (linkedCases.length === 0) {
@@ -143,6 +155,11 @@ export default function SortableCaseList({
       collisionDetection={closestCenter}
       onDragEnd={handleDragEnd}
     >
+      {saveError && (
+        <p role="alert" className="mb-2 text-sm text-danger">
+          {saveError}
+        </p>
+      )}
       <SortableContext
         items={linkedCases.map((lc) => lc.id)}
         strategy={verticalListSortingStrategy}
