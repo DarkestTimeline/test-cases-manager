@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import { cleanText } from "@/lib/nameValidation";
 
@@ -20,20 +21,49 @@ export async function signup(prevState, formData) {
     return { error: "Invalid invite code.", displayName, email };
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({ email, password });
+  // Accounts are created here, on the server, once the invite code has been
+  // checked. Public sign-ups are switched off in Supabase (Authentication >
+  // Sign In / Providers > "Allow new users to sign up"), so the code cannot be
+  // skipped by calling Supabase directly. Fails closed if the key is missing.
+  const admin = createAdminClient();
+  if (!admin) {
+    return {
+      error: "Sign-up is not available right now. Ask an admin for help.",
+      displayName,
+      email,
+    };
+  }
+
+  // The invite code is the check, so the email counts as confirmed.
+  const { data, error } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
   if (error) {
     return { error: error.message, displayName, email };
   }
 
-  if (data.user) {
-    // The account already exists at this point, so a failure here shouldn't block sign-in.
-    // The name can be changed on the Profile page.
-    await supabase
-      .from("profiles")
-      .update({ display_name: displayName })
-      .eq("id", data.user.id);
+  const supabase = await createClient();
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  });
+  if (signInError) {
+    return {
+      error:
+        "Your account was created, but signing in failed. Try signing in on the login page.",
+      displayName,
+      email,
+    };
   }
+
+  // The account already exists at this point, so a failure here shouldn't block sign-in.
+  // The name can be changed on the Profile page.
+  await supabase
+    .from("profiles")
+    .update({ display_name: displayName })
+    .eq("id", data.user.id);
 
   redirect("/projects");
 }

@@ -17,6 +17,33 @@ const RUN_PATH = "/projects/[code]/runs/[id]";
 
 const RESULT_STATUSES = ["pending", "pass", "fail", "blocked", "skipped"];
 const RUN_OUTCOMES = ["pass", "fail"];
+// A run can only be changed by whoever started it, or by an admin. The
+// database enforces the same rule; checking here first gives a readable message.
+const NOT_YOUR_RUN =
+  "Only the person who started this run, or an admin, can change it.";
+
+async function loadRunForEdit(supabase, runId) {
+  const { data: run } = await supabase
+    .from("test_runs")
+    .select("status, started_by")
+    .eq("id", runId)
+    .single();
+  if (!run) return { run: null, canEdit: false };
+
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub ?? null;
+  let canEdit = !!userId && run.started_by === userId;
+  if (!canEdit && userId) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", userId)
+      .single();
+    canEdit = profile?.role === "admin";
+  }
+  return { run, canEdit };
+}
+
 const NO_CASES_MESSAGE =
   "This suite has no active test cases, so there is nothing to run. Add test cases to it first.";
 
@@ -163,13 +190,10 @@ export async function completeRun(formData) {
     throw new Error("A run can only be marked Pass or Fail.");
   }
 
-  const { data: run } = await supabase
-    .from("test_runs")
-    .select("status")
-    .eq("id", runId)
-    .single();
+  const { run, canEdit } = await loadRunForEdit(supabase, runId);
   if (run?.status !== "in_progress")
     throw new Error("This run is not in progress and cannot be completed.");
+  if (!canEdit) throw new Error(NOT_YOUR_RUN);
 
   const { count: pendingCount } = await supabase
     .from("run_results")
@@ -187,16 +211,18 @@ export async function completeRun(formData) {
   if (!totalCount)
     throw new Error("This run has no test cases, so it cannot be completed. Cancel it instead.");
 
-  const { error } = await supabase
+  const { data: completed, error } = await supabase
     .from("test_runs")
     .update({
       status: "completed",
       outcome,
       completed_at: new Date().toISOString(),
     })
-    .eq("id", runId);
+    .eq("id", runId)
+    .select("id");
 
   if (error) throw new Error(error.message);
+  if (!completed || completed.length === 0) throw new Error(NOT_YOUR_RUN);
 
   revalidatePath(RUN_PATH, "page");
   revalidatePath(LIST_PATH, "page");
@@ -206,20 +232,19 @@ export async function cancelRun(formData) {
   const supabase = await createClient();
   const runId = formData.get("runId");
 
-  const { data: run } = await supabase
-    .from("test_runs")
-    .select("status")
-    .eq("id", runId)
-    .single();
+  const { run, canEdit } = await loadRunForEdit(supabase, runId);
   if (run?.status !== "in_progress")
     throw new Error("This run is not in progress and cannot be cancelled.");
+  if (!canEdit) throw new Error(NOT_YOUR_RUN);
 
-  const { error } = await supabase
+  const { data: cancelled, error } = await supabase
     .from("test_runs")
     .update({ status: "cancelled", completed_at: new Date().toISOString() })
-    .eq("id", runId);
+    .eq("id", runId)
+    .select("id");
 
   if (error) throw new Error(error.message);
+  if (!cancelled || cancelled.length === 0) throw new Error(NOT_YOUR_RUN);
 
   revalidatePath(RUN_PATH, "page");
   revalidatePath(LIST_PATH, "page");
@@ -295,14 +320,11 @@ export async function updateResult({ resultId, status, notes, runId }) {
   }
 
   const supabase = await createClient();
-  const { data: run } = await supabase
-    .from("test_runs")
-    .select("status")
-    .eq("id", runId)
-    .single();
+  const { run, canEdit } = await loadRunForEdit(supabase, runId);
   if (run?.status !== "in_progress") {
     return { error: "This run is locked and cannot be edited." };
   }
+  if (!canEdit) return { error: NOT_YOUR_RUN };
 
   // The result must belong to the run that was just checked: otherwise a result
   // of a finished run could be changed by naming an open run.
@@ -332,14 +354,11 @@ export async function updateResultNotes({ resultId, runId, notes }) {
   }
 
   const supabase = await createClient();
-  const { data: run } = await supabase
-    .from("test_runs")
-    .select("status")
-    .eq("id", runId)
-    .single();
+  const { run, canEdit } = await loadRunForEdit(supabase, runId);
   if (run?.status !== "in_progress") {
     return { error: "This run is locked and cannot be edited." };
   }
+  if (!canEdit) return { error: NOT_YOUR_RUN };
 
   const { data: updated, error } = await supabase
     .from("run_results")

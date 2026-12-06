@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProject } from "@/lib/project";
+import { getCurrentRole } from "@/lib/currentRole";
 import { parseIdParam } from "@/lib/params";
 import ResultsList from "./ResultsList";
 import { completeRun, cancelRun } from "../actions";
@@ -123,6 +124,10 @@ export default async function RunDetail({ params }) {
     data: { user },
   } = await supabase.auth.getUser();
   const canEditDevices = !!user && run.started_by === user.id;
+  // The starter (or an admin) can fill in, complete and cancel an open run;
+  // everyone else sees it read-only. The database enforces the same rule.
+  const role = canEditDevices ? null : await getCurrentRole(supabase);
+  const canManage = canEditDevices || role === "admin";
   const { data: myDevices } = canEditDevices
     ? await supabase
         .from("user_devices")
@@ -269,7 +274,16 @@ export default async function RunDetail({ params }) {
             }
           />
 
-          {isActive && (
+          {isActive && !canManage && (
+            <Card>
+              <p className="text-sm text-slate-500">
+                Only {run.tester_name} or an admin can change this run. You are
+                viewing it read-only.
+              </p>
+            </Card>
+          )}
+
+          {isActive && canManage && (
             <div className="hidden lg:block">
               <RunActions
                 run={run}
@@ -285,10 +299,10 @@ export default async function RunDetail({ params }) {
             moduleGroups={moduleGroups}
             ungroupedResults={ungrouped}
             runId={id}
-            isLocked={!isActive}
+            isLocked={!isActive || !canManage}
           />
 
-          {isActive && (
+          {isActive && canManage && (
             <div className="mt-6 lg:hidden">
               <RunActions
                 run={run}
