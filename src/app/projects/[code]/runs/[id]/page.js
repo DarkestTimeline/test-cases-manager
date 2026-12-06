@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProject } from "@/lib/project";
 import { getCurrentRole } from "@/lib/currentRole";
+import { fetchAllRows } from "@/lib/fetchAll";
 import { parseIdParam } from "@/lib/params";
 import ResultsList from "./ResultsList";
 import { completeRun, cancelRun } from "../actions";
@@ -104,20 +105,25 @@ export default async function RunDetail({ params }) {
   const id = parseIdParam(rawId);
   if (!id) notFound();
 
-  const [{ data: run }, { data: results }] = await Promise.all([
+  const [{ data: run }, { data: results, error: resultsError }] = await Promise.all([
     supabase
       .from("test_runs")
       .select("*, suites(name, seq_number)")
       .eq("id", id)
       .eq("project_id", project.id)
       .maybeSingle(),
-    supabase
-      .from("run_results")
-      .select("*")
-      .eq("test_run_id", id)
-      .order("position"),
+    // A big run can have more than the 1000 rows one request returns.
+    fetchAllRows(() =>
+      supabase
+        .from("run_results")
+        .select("*")
+        .eq("test_run_id", id)
+        .order("position")
+        .order("id"),
+    ),
   ]);
   if (!run) notFound();
+  if (resultsError) throw new Error(resultsError.message);
 
   // The tester who started the run can change its devices, from their own list.
   const {
@@ -145,37 +151,19 @@ export default async function RunDetail({ params }) {
   };
   const totalCount = results.length;
 
-  const testCaseIds = results.map((r) => r.test_case_id).filter(Boolean);
-  // Look the modules up in batches: a long list of IDs does not fit in one
-  // request URL, and a big run has hundreds of cases.
-  const batches = [];
-  for (let i = 0; i < testCaseIds.length; i += 100) {
-    batches.push(testCaseIds.slice(i, i + 100));
-  }
-  const moduleResults = await Promise.all(
-    batches.map((ids) =>
-      supabase
-        .from("module_cases")
-        .select("test_case_id, modules(id, name)")
-        .eq("project_id", project.id)
-        .in("test_case_id", ids),
-    ),
-  );
-  // If the modules cannot be read, show the results ungrouped rather than fail.
-  const moduleCases = moduleResults.flatMap((result) => result.data ?? []);
-
-  const moduleByTestCaseId = {};
-  moduleCases.forEach((mc) => {
-    moduleByTestCaseId[mc.test_case_id] = mc.modules;
-  });
-
+  // Results are grouped by the module each test case was in when the run
+  // started, so moving a case to another module later does not regroup a run.
   const grouped = {};
   const ungrouped = [];
   results.forEach((r) => {
-    const mod = r.test_case_id ? moduleByTestCaseId[r.test_case_id] : null;
-    if (mod) {
-      if (!grouped[mod.id]) grouped[mod.id] = { module: mod, results: [] };
-      grouped[mod.id].results.push(r);
+    if (r.module_id) {
+      if (!grouped[r.module_id]) {
+        grouped[r.module_id] = {
+          module: { id: r.module_id, name: r.module_name },
+          results: [],
+        };
+      }
+      grouped[r.module_id].results.push(r);
     } else {
       ungrouped.push(r);
     }

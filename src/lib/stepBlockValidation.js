@@ -1,6 +1,7 @@
 // Reading and validating the Step Block form. Pure JavaScript, so it runs in
 // server actions and in tests alike.
 
+import { MAX_TITLE_LENGTH } from "./limits";
 import { isBlockRef, normalizeSteps, readStepsField, validateSteps } from "./steps";
 
 function clean(value) {
@@ -24,6 +25,8 @@ export function readStepBlockForm(formData) {
 export function validateStepBlock(values) {
   const errors = {};
   if (!values.title) errors.title = "Step block title is required.";
+  else if (values.title.length > MAX_TITLE_LENGTH)
+    errors.title = `Step block title must be ${MAX_TITLE_LENGTH} characters or fewer.`;
 
   if (values.stepsError) {
     errors.steps = values.stepsError;

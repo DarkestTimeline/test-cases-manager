@@ -1,3 +1,4 @@
+import { MAX_TITLE_LENGTH } from "./limits";
 import { parseIdParam } from "./params";
 import { readStepsField, validateSteps } from "./steps";
 import { cleanStoredRichText } from "./richText";
@@ -14,6 +15,7 @@ function clean(value) {
 export function validateRow(row) {
   const errors = [];
   if (!clean(row?.title)) errors.push("Missing title");
+  else if (clean(row.title).length > MAX_TITLE_LENGTH) errors.push("Title is too long");
   return errors;
 }
 
@@ -41,6 +43,8 @@ export function readTestCaseForm(formData) {
 export function validateTestCase(values) {
   const errors = {};
   if (!values.title) errors.title = "Title is required.";
+  else if (values.title.length > MAX_TITLE_LENGTH)
+    errors.title = `Title must be ${MAX_TITLE_LENGTH} characters or fewer.`;
   if (!PRIORITIES.includes(values.priority))
     errors.priority = "Choose a valid priority.";
 

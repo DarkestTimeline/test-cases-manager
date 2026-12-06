@@ -3,7 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { formatId } from "@/lib/displayId";
+import { fetchAllRows } from "@/lib/fetchAll";
+import { MAX_RUN_FIELD_LENGTH } from "@/lib/limits";
 import { findProjectByCode } from "@/lib/projectAction";
 import { parseIdParam } from "@/lib/params";
 import { blockIdsIn, cleanSteps, expandSteps, normalizeSteps } from "@/lib/steps";
@@ -103,6 +104,14 @@ export async function startRun(prevState, formData) {
   const os = formData.get("os");
   const buildVersion = formData.get("build_version");
   if (!suiteId) return { error: "Choose a suite to run." };
+  if (
+    String(os ?? "").length > MAX_RUN_FIELD_LENGTH ||
+    String(buildVersion ?? "").length > MAX_RUN_FIELD_LENGTH
+  ) {
+    return {
+      error: `The OS and the build version must each be ${MAX_RUN_FIELD_LENGTH} characters or fewer.`,
+    };
+  }
 
   // Read everything the run needs BEFORE writing anything, so a failed read
   // cannot leave an empty run behind.
@@ -127,13 +136,19 @@ export async function startRun(prevState, formData) {
   if (selected.error) return { error: selected.error };
   const devices = selected.devices;
 
-  // Archived test cases stay linked to their suites but are not run.
-  const { data: linkedCases, error: linkedError } = await supabase
-    .from("suite_cases")
-    .select("test_cases!inner(*)")
-    .eq("suite_id", suiteId)
-    .is("test_cases.archived_at", null)
-    .order("position");
+  // Archived test cases stay linked to their suites but are not run. Only the
+  // steps are needed here: the database takes everything else (which cases, in
+  // what order, their titles, codes and modules) from the suite itself, and
+  // refuses to start the run if this list is not complete.
+  const { data: linkedCases, error: linkedError } = await fetchAllRows(() =>
+    supabase
+      .from("suite_cases")
+      .select("test_case_id, test_cases!inner(steps)")
+      .eq("suite_id", suiteId)
+      .is("test_cases.archived_at", null)
+      .order("position")
+      .order("test_case_id"),
+  );
   if (linkedError) return { error: `Could not read the suite: ${linkedError.message}` };
   if (linkedCases.length === 0) return { error: NO_CASES_MESSAGE };
 
@@ -156,11 +171,8 @@ export async function startRun(prevState, formData) {
   // Now write, in ONE database call: start_run() creates the run and all its
   // results in a single transaction, so a failure can never leave an empty run.
   const results = linkedCases.map((lc, index) => ({
-    test_case_id: lc.test_cases.id,
-    title: lc.test_cases.title,
+    test_case_id: lc.test_case_id,
     steps: expandSteps(caseSteps[index], blocksById, { withMeta: true }),
-    test_case_code: formatId(suite.projects.code, lc.test_cases.seq_number),
-    position: index,
   }));
 
   // start_run_with_devices() calls start_run() and then saves the devices on

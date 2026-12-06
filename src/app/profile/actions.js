@@ -1,5 +1,6 @@
 "use server";
 
+import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/limits";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
@@ -8,6 +9,12 @@ export async function updateDisplayName(prevState, formData) {
   const displayName = typeof raw === "string" ? raw.trim() : "";
   if (!displayName) {
     return { error: "Display name cannot be blank.", success: null };
+  }
+  if (displayName.length > MAX_DISPLAY_NAME_LENGTH) {
+    return {
+      error: `Display name must be ${MAX_DISPLAY_NAME_LENGTH} characters or fewer.`,
+      success: null,
+    };
   }
 
   const supabase = await createClient();

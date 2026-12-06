@@ -332,7 +332,7 @@ export async function importTestCases(rows, projectCode) {
   const invalidCount = rows.filter((row) => validateRow(row).length > 0).length;
   if (invalidCount > 0) {
     return {
-      error: `${invalidCount} row${invalidCount === 1 ? " is" : "s are"} missing required fields. Nothing was imported.`,
+      error: `${invalidCount} row${invalidCount === 1 ? " is" : "s are"} invalid (missing or too long title). Nothing was imported.`,
     };
   }
 
@@ -345,7 +345,7 @@ export async function importTestCases(rows, projectCode) {
   // Read-only planning comes first, so a failure here leaves nothing half-imported.
   const { data: allModules, error: modulesError } = await supabase
     .from("modules")
-    .select("id, name, archived_at, module_cases(position)")
+    .select("id, name, archived_at")
     .eq("project_id", project.id);
   if (modulesError) {
     return {
@@ -387,75 +387,48 @@ export async function importTestCases(rows, projectCode) {
       });
   });
 
-  const nextPosition = new Map();
-  (allModules || []).forEach((m) => {
-    nextPosition.set(
-      m.id,
-      Math.max(-1, ...(m.module_cases || []).map((mc) => mc.position ?? -1)) +
-        1,
-    );
+  const moduleIdsByRow = new Map();
+  plannedLinks.forEach(({ rowIndex, moduleId }) => {
+    const list = moduleIdsByRow.get(rowIndex) ?? [];
+    list.push(moduleId);
+    moduleIdsByRow.set(rowIndex, list);
   });
 
-  const rowsToInsert = rows.map((row) => {
+  const rowsToImport = rows.map((row, rowIndex) => {
     const priority = String(row.priority ?? "")
       .trim()
       .toLowerCase();
     const steps = csvRowToSteps(row);
     return {
-      project_id: project.id,
       title: String(row.title).trim(),
       preconditions: String(row.preconditions ?? "").trim() || null,
       steps,
       steps_text: stepsToText(steps),
       priority: PRIORITIES.includes(priority) ? priority : DEFAULT_PRIORITY,
+      module_ids: moduleIdsByRow.get(rowIndex) ?? [],
     };
   });
 
-  // One statement, so it either all lands or none of it does.
-  const { data: inserted, error } = await supabase
-    .from("test_cases")
-    .insert(rowsToInsert)
-    .select("id, seq_number");
+  // One database call: the test cases and their module links are created
+  // together (numbers in row order, module positions worked out there), so the
+  // import either lands completely or not at all.
+  const { data: importedCount, error } = await supabase.rpc(
+    "import_test_cases",
+    { p_project_id: project.id, p_rows: rowsToImport },
+  );
   if (error) {
     return {
       error: `The import failed: ${error.message}. Nothing was imported.`,
     };
   }
 
-  const result = {
-    importedCount: inserted.length,
+  revalidatePath(LIST_PATH, "page");
+  return {
+    importedCount,
     unmatchedModuleNames: [...unmatched],
     archivedModuleNames: [...archived],
     linkError: null,
   };
-
-  // Numbers are handed out in input order, so sorting by them restores row order.
-  const insertedInOrder = [...inserted].sort(
-    (a, b) => a.seq_number - b.seq_number,
-  );
-
-  if (insertedInOrder.length !== rows.length) {
-    result.linkError =
-      "the imported test cases could not be matched to their rows";
-  } else if (plannedLinks.length > 0) {
-    const linkRows = plannedLinks.map(({ rowIndex, moduleId }) => {
-      const position = nextPosition.get(moduleId);
-      nextPosition.set(moduleId, position + 1);
-      return {
-        project_id: project.id,
-        module_id: moduleId,
-        test_case_id: insertedInOrder[rowIndex].id,
-        position,
-      };
-    });
-    const { error: linkError } = await supabase
-      .from("module_cases")
-      .insert(linkRows);
-    if (linkError) result.linkError = linkError.message;
-  }
-
-  revalidatePath(LIST_PATH, "page");
-  return result;
 }
 
 export async function exportTestCases(scope, projectCode) {

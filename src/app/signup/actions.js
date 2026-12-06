@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import { cleanText } from "@/lib/nameValidation";
+import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/limits";
 
 export async function signup(prevState, formData) {
   const displayName = cleanText(formData.get("displayName"));
@@ -13,6 +14,13 @@ export async function signup(prevState, formData) {
 
   if (!displayName) {
     return { error: "Enter your name.", displayName, email };
+  }
+  if (displayName.length > MAX_DISPLAY_NAME_LENGTH) {
+    return {
+      error: `Your name must be ${MAX_DISPLAY_NAME_LENGTH} characters or fewer.`,
+      displayName,
+      email,
+    };
   }
 
   // Fails closed: if INVITE_CODE is missing or empty, nobody gets in.

@@ -226,7 +226,14 @@ export async function addTestCasesToModule(formData) {
     position: startPosition + index,
   }));
 
-  const { error } = await supabase.from("module_cases").insert(rowsToInsert);
+  // The database allows a test case in a module only once; a duplicate that slips
+  // past the check above (two tabs at the same moment) is quietly skipped.
+  const { error } = await supabase
+    .from("module_cases")
+    .upsert(rowsToInsert, {
+      onConflict: "module_id,test_case_id",
+      ignoreDuplicates: true,
+    });
   if (error) throw new Error(error.message);
 
   revalidatePath(DETAIL_PATH, "page");
