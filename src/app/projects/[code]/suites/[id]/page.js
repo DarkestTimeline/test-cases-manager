@@ -1,3 +1,5 @@
+import { fetchAllRows } from "@/lib/fetchAll";
+import ActionForm from "@/components/ActionForm";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProject, getActiveProjects } from "@/lib/project";
@@ -31,36 +33,61 @@ export default async function SuiteDetail({ params }) {
     .maybeSingle();
   if (!suite) notFound();
 
-  const { data: linkedCases } = await supabase
-    .from("suite_cases")
-    .select("id, test_case_id, position, test_cases(*)")
-    .eq("suite_id", id)
-    .order("position");
+  // Only the columns the page shows (not every test case's steps), read page
+  // by page so a big project is not cut off at 1000 rows.
+  const { data: linkedCases, error: linkedError } = await fetchAllRows(() =>
+    supabase
+      .from("suite_cases")
+      .select(
+        "id, test_case_id, position, test_cases(id, seq_number, title, priority, archived_at)",
+      )
+      .eq("suite_id", id)
+      .order("position")
+      .order("id"),
+  );
 
-  const { data: allTestCases } = await supabase
-    .from("test_cases")
-    .select("*")
-    .eq("project_id", project.id)
-    .is("archived_at", null);
+  const { data: allTestCases, error: casesError } = await fetchAllRows(() =>
+    supabase
+      .from("test_cases")
+      .select("id, seq_number, title, priority")
+      .eq("project_id", project.id)
+      .is("archived_at", null)
+      .order("seq_number"),
+  );
 
-  const { data: moduleCasesRaw } = await supabase
-    .from("module_cases")
-    .select("test_case_id, modules(id, name, archived_at)")
-    .eq("project_id", project.id);
+  const { data: moduleCasesRaw, error: moduleCasesError } = await fetchAllRows(
+    () =>
+      supabase
+        .from("module_cases")
+        .select("id, test_case_id, modules(id, name, archived_at)")
+        .eq("project_id", project.id)
+        .order("id"),
+  );
+  if (linkedError || casesError || moduleCasesError) {
+    throw new Error((linkedError || casesError || moduleCasesError).message);
+  }
 
   const moduleCases = moduleCasesRaw.filter(
     (mc) => mc.modules && !mc.modules.archived_at,
   );
 
-  const linkedIds = linkedCases.map((lc) => lc.test_case_id);
-  const availableTestCases = allTestCases.filter(
-    (tc) => !linkedIds.includes(tc.id),
-  );
+  const linkedIds = new Set(linkedCases.map((lc) => lc.test_case_id));
+  const availableTestCases = allTestCases.filter((tc) => !linkedIds.has(tc.id));
 
   const moduleByTestCaseId = {};
-  moduleCases.forEach((mc) => {
-    moduleByTestCaseId[mc.test_case_id] = mc.modules;
-  });
+  // A case in several modules is listed under the first one by name (A-Z), the
+  // same rule a run uses, so the choice never changes between page loads.
+  [...moduleCases]
+    .sort(
+      (a, b) =>
+        a.modules.name.toLowerCase().localeCompare(b.modules.name.toLowerCase()) ||
+        a.modules.id.localeCompare(b.modules.id),
+    )
+    .forEach((mc) => {
+      if (!moduleByTestCaseId[mc.test_case_id]) {
+        moduleByTestCaseId[mc.test_case_id] = mc.modules;
+      }
+    });
 
   const grouped = {};
   const ungrouped = [];
@@ -93,12 +120,12 @@ export default async function SuiteDetail({ params }) {
             {formatId("S", suite.seq_number)}
           </span>
         )}
-        <form action={cloneSuite}>
+        <ActionForm action={cloneSuite}>
           <input type="hidden" name="suiteId" value={suite.id} />
           <Button type="submit" variant="secondary" size="sm">
             Clone
           </Button>
-        </form>
+        </ActionForm>
         <CloneToProjectButton
           kind="suite"
           id={suite.id}
@@ -132,14 +159,14 @@ export default async function SuiteDetail({ params }) {
           All test cases are already in this suite.
         </p>
       ) : (
-        <form action={addTestCasesToSuite} className="space-y-4">
+        <ActionForm action={addTestCasesToSuite} className="space-y-4">
           <input type="hidden" name="suiteId" value={suite.id} />
           <AddTestCasesPicker
             moduleGroups={moduleGroups}
             ungrouped={ungrouped}
           />
           <Button type="submit">Add Selected</Button>
-        </form>
+        </ActionForm>
       )}
     </main>
   );

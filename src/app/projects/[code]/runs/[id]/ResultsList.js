@@ -1,5 +1,6 @@
 "use client";
 
+import { countByStatus } from "@/lib/runStatus";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { updateResult, updateResultNotes, updateStepResult } from "../actions";
@@ -15,13 +16,7 @@ import { isRichTextEmpty } from "@/lib/richText";
 import { formatStatusLabel } from "@/lib/formatLabel";
 
 function summarize(results) {
-  const counts = {
-    pass: results.filter((r) => r.status === "pass").length,
-    fail: results.filter((r) => r.status === "fail").length,
-    blocked: results.filter((r) => r.status === "blocked").length,
-    skipped: results.filter((r) => r.status === "skipped").length,
-    pending: results.filter((r) => r.status === "pending").length,
-  };
+  const counts = countByStatus(results);
 
   let label = "Passed";
   let style = STATUS_STYLES.pass;

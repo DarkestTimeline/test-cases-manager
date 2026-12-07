@@ -18,6 +18,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { formatId } from "@/lib/displayId";
+import ActionForm from "@/components/ActionForm";
 import ConfirmButton from "@/components/ConfirmButton";
 import Badge from "@/components/Badge";
 import { PRIORITY_STYLES } from "@/lib/badgeStyles";
@@ -77,7 +78,7 @@ function SortableRow({
           )}
         </span>
       </div>
-      <form action={remove}>
+      <ActionForm action={remove} errorClassName="mt-1 text-xs text-danger">
         <input type="hidden" name={linkField} value={linkedCase.id} />
         <input type="hidden" name={parentField} value={parentId} />
         <ConfirmButton
@@ -86,7 +87,7 @@ function SortableRow({
         >
           Remove
         </ConfirmButton>
-      </form>
+      </ActionForm>
     </li>
   );
 }

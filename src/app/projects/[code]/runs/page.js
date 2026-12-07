@@ -1,3 +1,5 @@
+import { buildListHref } from "@/lib/listHref";
+import { countByStatus } from "@/lib/runStatus";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import {
@@ -101,14 +103,7 @@ export default async function RunsDashboard({ params, searchParams }) {
   ]);
 
   function countsFor(run) {
-    const results = run.run_results;
-    return {
-      pass: results.filter((r) => r.status === "pass").length,
-      fail: results.filter((r) => r.status === "fail").length,
-      blocked: results.filter((r) => r.status === "blocked").length,
-      skipped: results.filter((r) => r.status === "skipped").length,
-      pending: results.filter((r) => r.status === "pending").length,
-    };
+    return countByStatus(run.run_results);
   }
 
   const filters = [
@@ -119,28 +114,17 @@ export default async function RunsDashboard({ params, searchParams }) {
   ];
 
   function buildHref(overrides = {}) {
-    const current = {
+    return buildListHref(`${base}/runs`, {
       status,
       suiteId,
       testerId,
       startDate,
       endDate,
-      page: currentPage,
       mine,
       outcome,
-    };
-    const merged = { ...current, ...overrides };
-    const params = new URLSearchParams();
-    if (merged.status) params.set("status", merged.status);
-    if (merged.suiteId) params.set("suiteId", merged.suiteId);
-    if (merged.testerId) params.set("testerId", merged.testerId);
-    if (merged.startDate) params.set("startDate", merged.startDate);
-    if (merged.endDate) params.set("endDate", merged.endDate);
-    if (merged.mine) params.set("mine", "true");
-    if (merged.outcome) params.set("outcome", merged.outcome);
-    if (merged.page && merged.page > 1) params.set("page", merged.page);
-    const qs = params.toString();
-    return qs ? `${base}/runs?${qs}` : `${base}/runs`;
+      page: currentPage,
+      ...overrides,
+    });
   }
 
   const advancedFilterCount = [

@@ -59,7 +59,7 @@ export default async function ProjectOverview({ params }) {
     { count: suiteCount },
     { count: moduleCount },
     { count: inProgressCount },
-    { data: neverRun },
+    { count: neverRunCount },
     { data: inProgressRuns },
     { data: recentRuns },
     { data: lastFailedRun },
@@ -84,7 +84,12 @@ export default async function ProjectOverview({ params }) {
       .select("*", { count: "exact", head: true })
       .eq("project_id", project.id)
       .eq("status", "in_progress"),
-    supabase.rpc("never_run_test_cases", { p_project_id: project.id }),
+    // Only the number is shown here, so ask for the count and no rows.
+    supabase.rpc(
+      "never_run_test_cases",
+      { p_project_id: project.id },
+      { head: true, count: "exact" },
+    ),
     supabase
       .from("test_runs")
       .select("*, suites(name, seq_number)")
@@ -124,7 +129,7 @@ export default async function ProjectOverview({ params }) {
     { label: "Active Suites", value: suiteCount || 0, href: `${base}/suites` },
     { label: "Active Modules", value: moduleCount || 0, href: `${base}/modules` },
     { label: "Runs In Progress", value: inProgressCount || 0, href: `${base}/runs?status=in_progress` },
-    { label: "Never Run", value: neverRun?.length ?? 0, href: `${base}/reports#coverage-gaps` },
+    { label: "Never Run", value: neverRunCount ?? 0, href: `${base}/reports#coverage-gaps` },
   ];
 
   return (

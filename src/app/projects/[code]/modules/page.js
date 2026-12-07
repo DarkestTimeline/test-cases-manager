@@ -1,3 +1,4 @@
+import { buildListHref } from "@/lib/listHref";
 import { createClient } from "@/lib/supabase/server";
 import { readSearchParams } from "@/lib/params";
 import Link from "next/link";
@@ -54,14 +55,12 @@ export default async function ModulesList({ params, searchParams }) {
   const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
 
   function buildHref(overrides = {}) {
-    const current = { archived: archived || null, search, page: currentPage };
-    const merged = { ...current, ...overrides };
-    const params = new URLSearchParams();
-    if (merged.archived) params.set("archived", merged.archived);
-    if (merged.search) params.set("search", merged.search);
-    if (merged.page && merged.page > 1) params.set("page", merged.page);
-    const qs = params.toString();
-    return qs ? `${base}/modules?${qs}` : `${base}/modules`;
+    return buildListHref(`${base}/modules`, {
+      archived: archived || null,
+      search,
+      page: currentPage,
+      ...overrides,
+    });
   }
 
   return (

@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import Button from "@/components/Button";
@@ -149,10 +150,11 @@ export default async function ProjectsPage({ searchParams }) {
                       >
                         Edit
                       </Button>
-                      <form
+                      <ActionForm
                         action={
                           showingArchived ? restoreProject : archiveProject
                         }
+                        errorClassName="mt-1 max-w-48 text-xs text-danger"
                       >
                         <input
                           type="hidden"
@@ -166,7 +168,7 @@ export default async function ProjectsPage({ searchParams }) {
                         >
                           {showingArchived ? "Restore" : "Archive"}
                         </Button>
-                      </form>
+                      </ActionForm>
                     </div>
                   )}
                 </div>

@@ -1,5 +1,6 @@
 "use server";
 
+import { setArchivedFlag } from "@/lib/archive";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -248,75 +249,19 @@ export async function updateTestCase(prevState, formData) {
   redirect(`/projects/${project.code}/test-cases`);
 }
 
+const ARCHIVE_TEST_CASE = {
+  table: "test_cases",
+  idField: "testCaseId",
+  noun: "test case",
+  revalidate: [LIST_PATH, "page"],
+};
+
 export async function archiveTestCase(formData) {
-  const supabase = await createClient();
-  const testCaseId = formData.get("testCaseId");
-
-  const { error } = await supabase
-    .from("test_cases")
-    .update({ archived_at: new Date().toISOString() })
-    .eq("id", testCaseId);
-  if (error) throw new Error(error.message);
-
-  revalidatePath(LIST_PATH, "page");
+  return setArchivedFlag(ARCHIVE_TEST_CASE, formData, true);
 }
 
 export async function restoreTestCase(formData) {
-  const supabase = await createClient();
-  const testCaseId = formData.get("testCaseId");
-
-  const { error } = await supabase
-    .from("test_cases")
-    .update({ archived_at: null })
-    .eq("id", testCaseId);
-  if (error) throw new Error(error.message);
-
-  revalidatePath(LIST_PATH, "page");
-}
-
-export async function cloneTestCase(formData) {
-  const supabase = await createClient();
-  const testCaseId = parseIdParam(formData.get("testCaseId"));
-  if (!testCaseId) throw new Error("Invalid test case.");
-
-  const { data: source, error: sourceError } = await supabase
-    .from("test_cases")
-    .select("*, projects(code)")
-    .eq("id", testCaseId)
-    .single();
-  if (sourceError || !source)
-    throw new Error("That test case could not be found.");
-
-  const { data: clone, error } = await supabase
-    .from("test_cases")
-    .insert({
-      project_id: source.project_id,
-      title: `${source.title} (Copy)`,
-      preconditions: source.preconditions,
-      steps: source.steps ?? [],
-      steps_text: source.steps_text ?? "",
-      priority: source.priority,
-    })
-    .select("id")
-    .single();
-  if (error) throw new Error(error.message);
-
-  const { data: links, error: linksError } = await supabase
-    .from("module_cases")
-    .select("module_id")
-    .eq("test_case_id", testCaseId);
-  if (linksError) throw new Error(linksError.message);
-
-  const linkError = await linkToModules(
-    supabase,
-    clone.id,
-    (links || []).map((l) => l.module_id),
-    source.project_id,
-  );
-  if (linkError) throw new Error(linkError.message);
-
-  revalidatePath(LIST_PATH, "page");
-  redirect(`/projects/${source.projects.code}/test-cases/${clone.id}/edit`);
+  return setArchivedFlag(ARCHIVE_TEST_CASE, formData, false);
 }
 
 export async function importTestCases(rows, projectCode) {

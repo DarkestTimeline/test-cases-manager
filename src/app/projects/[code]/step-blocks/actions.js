@@ -1,5 +1,6 @@
 "use server";
 
+import { setArchivedFlag } from "@/lib/archive";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -112,28 +113,17 @@ export async function updateStepBlock(prevState, formData) {
   );
 }
 
+const ARCHIVE_STEP_BLOCK = {
+  table: "step_blocks",
+  idField: "stepBlockId",
+  noun: "step block",
+  revalidate: [LIST_PATH, "page"],
+};
+
 export async function archiveStepBlock(formData) {
-  const supabase = await createClient();
-  const stepBlockId = formData.get("stepBlockId");
-
-  const { error } = await supabase
-    .from("step_blocks")
-    .update({ archived_at: new Date().toISOString() })
-    .eq("id", stepBlockId);
-  if (error) throw new Error(error.message);
-
-  revalidatePath(LIST_PATH, "page");
+  return setArchivedFlag(ARCHIVE_STEP_BLOCK, formData, true);
 }
 
 export async function restoreStepBlock(formData) {
-  const supabase = await createClient();
-  const stepBlockId = formData.get("stepBlockId");
-
-  const { error } = await supabase
-    .from("step_blocks")
-    .update({ archived_at: null })
-    .eq("id", stepBlockId);
-  if (error) throw new Error(error.message);
-
-  revalidatePath(LIST_PATH, "page");
+  return setArchivedFlag(ARCHIVE_STEP_BLOCK, formData, false);
 }

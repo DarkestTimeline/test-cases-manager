@@ -194,34 +194,41 @@ export async function startRun(prevState, formData) {
   redirect(`/projects/${suite.projects.code}/runs/${runId}`);
 }
 
+// Both return { error } (null when it worked); the page shows the message.
 export async function completeRun(formData) {
   const supabase = await createClient();
-  const runId = formData.get("runId");
+  const runId = parseIdParam(formData.get("runId"));
   const outcome = formData.get("outcome");
+  if (!runId) return { error: "That run could not be found." };
   if (!RUN_OUTCOMES.includes(outcome)) {
-    throw new Error("A run can only be marked Pass or Fail.");
+    return { error: "A run can only be marked Pass or Fail." };
   }
 
   const { run, canEdit } = await loadRunForEdit(supabase, runId);
-  if (run?.status !== "in_progress")
-    throw new Error("This run is not in progress and cannot be completed.");
-  if (!canEdit) throw new Error(NOT_YOUR_RUN);
+  if (run?.status !== "in_progress") {
+    return { error: "This run is not in progress and cannot be completed." };
+  }
+  if (!canEdit) return { error: NOT_YOUR_RUN };
 
   const { count: pendingCount } = await supabase
     .from("run_results")
     .select("*", { count: "exact", head: true })
     .eq("test_run_id", runId)
     .eq("status", "pending");
-
-  if (pendingCount > 0)
-    throw new Error("Cannot complete a run with pending test cases.");
+  if (pendingCount > 0) {
+    return { error: "Cannot complete a run with pending test cases." };
+  }
 
   const { count: totalCount } = await supabase
     .from("run_results")
     .select("*", { count: "exact", head: true })
     .eq("test_run_id", runId);
-  if (!totalCount)
-    throw new Error("This run has no test cases, so it cannot be completed. Cancel it instead.");
+  if (!totalCount) {
+    return {
+      error:
+        "This run has no test cases, so it cannot be completed. Cancel it instead.",
+    };
+  }
 
   const { data: completed, error } = await supabase
     .from("test_runs")
@@ -232,34 +239,36 @@ export async function completeRun(formData) {
     })
     .eq("id", runId)
     .select("id");
-
-  if (error) throw new Error(error.message);
-  if (!completed || completed.length === 0) throw new Error(NOT_YOUR_RUN);
+  if (error) return { error: error.message };
+  if (!completed || completed.length === 0) return { error: NOT_YOUR_RUN };
 
   revalidatePath(RUN_PATH, "page");
   revalidatePath(LIST_PATH, "page");
+  return { error: null };
 }
 
 export async function cancelRun(formData) {
   const supabase = await createClient();
-  const runId = formData.get("runId");
+  const runId = parseIdParam(formData.get("runId"));
+  if (!runId) return { error: "That run could not be found." };
 
   const { run, canEdit } = await loadRunForEdit(supabase, runId);
-  if (run?.status !== "in_progress")
-    throw new Error("This run is not in progress and cannot be cancelled.");
-  if (!canEdit) throw new Error(NOT_YOUR_RUN);
+  if (run?.status !== "in_progress") {
+    return { error: "This run is not in progress and cannot be cancelled." };
+  }
+  if (!canEdit) return { error: NOT_YOUR_RUN };
 
   const { data: cancelled, error } = await supabase
     .from("test_runs")
     .update({ status: "cancelled", completed_at: new Date().toISOString() })
     .eq("id", runId)
     .select("id");
-
-  if (error) throw new Error(error.message);
-  if (!cancelled || cancelled.length === 0) throw new Error(NOT_YOUR_RUN);
+  if (error) return { error: error.message };
+  if (!cancelled || cancelled.length === 0) return { error: NOT_YOUR_RUN };
 
   revalidatePath(RUN_PATH, "page");
   revalidatePath(LIST_PATH, "page");
+  return { error: null };
 }
 
 // The devices ticked in a form, as copies to store on a run. They are read from

@@ -1,3 +1,5 @@
+import { fetchAllRows } from "@/lib/fetchAll";
+import ActionForm from "@/components/ActionForm";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProject, getActiveProjects } from "@/lib/project";
@@ -31,22 +33,33 @@ export default async function ModuleDetail({ params }) {
     .maybeSingle();
   if (!mod) notFound();
 
-  const { data: linkedCases } = await supabase
-    .from("module_cases")
-    .select("id, test_case_id, position, test_cases(*)")
-    .eq("module_id", id)
-    .order("position");
-
-  const { data: allTestCases } = await supabase
-    .from("test_cases")
-    .select("*")
-    .eq("project_id", project.id)
-    .is("archived_at", null);
-
-  const linkedIds = linkedCases.map((lc) => lc.test_case_id);
-  const availableTestCases = allTestCases.filter(
-    (tc) => !linkedIds.includes(tc.id),
+  // Only the columns the page shows (not every test case's steps), read page
+  // by page so a big project is not cut off at 1000 rows.
+  const { data: linkedCases, error: linkedError } = await fetchAllRows(() =>
+    supabase
+      .from("module_cases")
+      .select(
+        "id, test_case_id, position, test_cases(id, seq_number, title, priority, archived_at)",
+      )
+      .eq("module_id", id)
+      .order("position")
+      .order("id"),
   );
+
+  const { data: allTestCases, error: casesError } = await fetchAllRows(() =>
+    supabase
+      .from("test_cases")
+      .select("id, seq_number, title, priority")
+      .eq("project_id", project.id)
+      .is("archived_at", null)
+      .order("seq_number"),
+  );
+  if (linkedError || casesError) {
+    throw new Error((linkedError || casesError).message);
+  }
+
+  const linkedIds = new Set(linkedCases.map((lc) => lc.test_case_id));
+  const availableTestCases = allTestCases.filter((tc) => !linkedIds.has(tc.id));
 
   return (
     <main className={PAGE.standard}>
@@ -66,12 +79,12 @@ export default async function ModuleDetail({ params }) {
             {formatId("M", mod.seq_number)}
           </span>
         )}
-        <form action={cloneModule}>
+        <ActionForm action={cloneModule}>
           <input type="hidden" name="moduleId" value={mod.id} />
           <Button type="submit" variant="secondary" size="sm">
             Clone
           </Button>
-        </form>
+        </ActionForm>
         <CloneToProjectButton
           kind="module"
           id={mod.id}
@@ -105,14 +118,14 @@ export default async function ModuleDetail({ params }) {
           All test cases are already in this module.
         </p>
       ) : (
-        <form action={addTestCasesToModule} className="space-y-4">
+        <ActionForm action={addTestCasesToModule} className="space-y-4">
           <input type="hidden" name="moduleId" value={mod.id} />
           <AddTestCasesPicker
             moduleGroups={[]}
             ungrouped={availableTestCases}
           />
           <Button type="submit">Add Selected</Button>
-        </form>
+        </ActionForm>
       )}
     </main>
   );

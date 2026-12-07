@@ -1,3 +1,4 @@
+import { buildListHref } from "@/lib/listHref";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { formatId } from "@/lib/displayId";
@@ -80,22 +81,14 @@ export default async function TestCasesList({ params, searchParams }) {
     .order("name");
 
   function buildHref(overrides = {}) {
-    const current = {
+    return buildListHref(`${base}/test-cases`, {
       archived: archived || null,
       search,
-      page: currentPage,
       priority,
       moduleId,
-    };
-    const merged = { ...current, ...overrides };
-    const params = new URLSearchParams();
-    if (merged.archived) params.set("archived", merged.archived);
-    if (merged.search) params.set("search", merged.search);
-    if (merged.priority) params.set("priority", merged.priority);
-    if (merged.moduleId) params.set("moduleId", merged.moduleId);
-    if (merged.page && merged.page > 1) params.set("page", merged.page);
-    const qs = params.toString();
-    return qs ? `${base}/test-cases?${qs}` : `${base}/test-cases`;
+      page: currentPage,
+      ...overrides,
+    });
   }
 
   const advancedFilterCount = [priority, moduleId].filter(Boolean).length;

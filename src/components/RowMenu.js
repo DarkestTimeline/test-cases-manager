@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { CloneToProjectDialog } from "./CloneToProjectButton";
 import { MoreIcon } from "./icons";
 
@@ -20,6 +20,16 @@ export default function RowMenu({
   const [isOpen, setIsOpen] = useState(false);
   const [isCloning, setIsCloning] = useState(false);
   const rootRef = useRef(null);
+
+  // The action reports problems as { error }. The menu closes when it is
+  // submitted, so the message is shown next to the "..." button instead.
+  const [state, formAction] = useActionState(
+    async (_previous, formData) =>
+      (await (archived ? restoreAction : archiveAction)(formData)) ?? null,
+    null,
+  );
+  const [dismissed, setDismissed] = useState(null);
+  const errorMessage = state?.error && dismissed !== state ? state.error : null;
 
   useEffect(() => {
     function handleMouseDown(event) {
@@ -72,15 +82,28 @@ export default function RowMenu({
           {/* The menu closes on submit, not on click: closing on click removes
               this form from the page before the browser can submit it, and
               nothing is sent. */}
-          <form
-            action={archived ? restoreAction : archiveAction}
-            onSubmit={() => setIsOpen(false)}
-          >
+          <form action={formAction} onSubmit={() => setIsOpen(false)}>
             <input type="hidden" name={idField} value={id} />
             <button type="submit" role="menuitem" className={ITEM}>
               {archived ? "Restore" : "Archive"}
             </button>
           </form>
+        </div>
+      )}
+
+      {!isOpen && errorMessage && (
+        <div
+          role="alert"
+          className="absolute right-0 z-30 mt-1 w-56 rounded-lg border bg-white p-2 text-xs text-danger shadow-lg"
+        >
+          {errorMessage}{" "}
+          <button
+            type="button"
+            onClick={() => setDismissed(state)}
+            className="underline"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 

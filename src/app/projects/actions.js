@@ -1,5 +1,6 @@
 "use server";
 
+import { setArchivedFlag } from "@/lib/archive";
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -109,28 +110,28 @@ export async function updateProject(prevState, formData) {
   return formSuccess(prevState, values, "Changes saved.");
 }
 
-async function setArchived(formData, archivedAt) {
+async function setArchived(formData, archive) {
   const supabase = await createClient();
   if ((await getCurrentRole(supabase)) !== "admin") {
-    throw new Error(NOT_ADMIN_MESSAGE);
+    return { error: NOT_ADMIN_MESSAGE };
   }
 
-  const projectId = parseIdParam(formData.get("projectId"));
-  if (!projectId) throw new Error("This project could not be identified.");
-
-  const { error } = await supabase
-    .from("projects")
-    .update({ archived_at: archivedAt })
-    .eq("id", projectId);
-  if (error) throw new Error(error.message);
-
-  revalidatePath("/", "layout");
+  return setArchivedFlag(
+    {
+      table: "projects",
+      idField: "projectId",
+      noun: "project",
+      revalidate: ["/", "layout"],
+    },
+    formData,
+    archive,
+  );
 }
 
 export async function archiveProject(formData) {
-  await setArchived(formData, new Date().toISOString());
+  return setArchived(formData, true);
 }
 
 export async function restoreProject(formData) {
-  await setArchived(formData, null);
+  return setArchived(formData, false);
 }

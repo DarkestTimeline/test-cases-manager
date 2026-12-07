@@ -1,3 +1,4 @@
+import ActionForm from "@/components/ActionForm";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProject } from "@/lib/project";
@@ -55,7 +56,7 @@ function RunActions({ run, pendingCount, totalCount }) {
         <>
           <p className="text-sm font-medium mb-3">Mark this run as:</p>
           <div className="flex gap-3">
-            <form action={completeRun} className="flex-1">
+            <ActionForm action={completeRun} className="flex-1">
               <input type="hidden" name="runId" value={run.id} />
               <input type="hidden" name="outcome" value="pass" />
               <ConfirmButton
@@ -67,8 +68,8 @@ function RunActions({ run, pendingCount, totalCount }) {
                 {" "}
                 ✓ Pass
               </ConfirmButton>
-            </form>
-            <form action={completeRun} className="flex-1">
+            </ActionForm>
+            <ActionForm action={completeRun} className="flex-1">
               <input type="hidden" name="runId" value={run.id} />
               <input type="hidden" name="outcome" value="fail" />
               <ConfirmButton
@@ -78,12 +79,12 @@ function RunActions({ run, pendingCount, totalCount }) {
               >
                 ✕ Fail
               </ConfirmButton>
-            </form>
+            </ActionForm>
           </div>
         </>
       )}
       <div className="mt-4 pt-4 border-t">
-        <form action={cancelRun}>
+        <ActionForm action={cancelRun}>
           <input type="hidden" name="runId" value={run.id} />
           <ConfirmButton
             message="Cancel this run? This cannot be undone."
@@ -92,7 +93,7 @@ function RunActions({ run, pendingCount, totalCount }) {
           >
             Cancel This Run
           </ConfirmButton>
-        </form>
+        </ActionForm>
       </div>
     </Card>
   );

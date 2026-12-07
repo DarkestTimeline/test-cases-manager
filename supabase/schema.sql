@@ -1637,3 +1637,79 @@ begin
   return v_count;
 end;
 $function$;
+
+
+-- =============================================================================
+-- 9. Atomic reordering   (migration 003_reorder.sql)
+-- =============================================================================
+
+-- =============================================================================
+-- 003_reorder.sql   (run after 002_run_integrity.sql)
+--
+-- Reordering the test cases of a module or suite used to send one update per
+-- row, so a failure half way left a half-saved order. These two functions save
+-- the whole order in ONE statement: all of it, or none of it.
+--   reorder_module_cases(module id, link ids in the new order)
+--   reorder_suite_cases(suite id,  link ids in the new order)
+-- The ids are the ids of the module_cases / suite_cases rows. They run with the
+-- caller's permissions, so the usual security rules apply.
+-- =============================================================================
+
+
+create or replace function public.reorder_module_cases(p_module_id uuid, p_ids uuid[])
+returns void
+language plpgsql
+set search_path to 'public'
+as $function$
+declare
+  v_updated integer;
+begin
+  if p_ids is null or cardinality(p_ids) = 0 then
+    return;
+  end if;
+
+  if (select count(distinct x) from unnest(p_ids) as x) <> cardinality(p_ids) then
+    raise exception 'The new order lists the same item twice. Reload the page and try again.';
+  end if;
+
+  update module_cases mc
+  set position = o.ord - 1
+  from unnest(p_ids) with ordinality as o(id, ord)
+  where mc.id = o.id
+    and mc.module_id = p_module_id;
+
+  get diagnostics v_updated = row_count;
+  if v_updated <> cardinality(p_ids) then
+    raise exception 'Some of these test cases are no longer in this module. Reload the page and try again.';
+  end if;
+end;
+$function$;
+
+create or replace function public.reorder_suite_cases(p_suite_id uuid, p_ids uuid[])
+returns void
+language plpgsql
+set search_path to 'public'
+as $function$
+declare
+  v_updated integer;
+begin
+  if p_ids is null or cardinality(p_ids) = 0 then
+    return;
+  end if;
+
+  if (select count(distinct x) from unnest(p_ids) as x) <> cardinality(p_ids) then
+    raise exception 'The new order lists the same item twice. Reload the page and try again.';
+  end if;
+
+  update suite_cases sc
+  set position = o.ord - 1
+  from unnest(p_ids) with ordinality as o(id, ord)
+  where sc.id = o.id
+    and sc.suite_id = p_suite_id;
+
+  get diagnostics v_updated = row_count;
+  if v_updated <> cardinality(p_ids) then
+    raise exception 'Some of these test cases are no longer in this suite. Reload the page and try again.';
+  end if;
+end;
+$function$;
