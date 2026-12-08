@@ -9,7 +9,7 @@ import {
   ReportsIcon,
   ImportExportIcon,
   KeyboardIcon,
-  MoonIcon,
+  PhoneIcon,
 } from "./icons";
 
 const WHATS_INSIDE = [
@@ -20,7 +20,7 @@ const WHATS_INSIDE = [
   { Icon: ReportsIcon, label: "Reports" },
   { Icon: ImportExportIcon, label: "CSV import/export" },
   { Icon: KeyboardIcon, label: "Keyboard shortcuts" },
-  { Icon: MoonIcon, label: "Dark mode" },
+  { Icon: PhoneIcon, label: "Devices" },
 ];
 
 // Centered card over a playful field of QA icons, shared by sign in and sign up.
