@@ -172,13 +172,8 @@ export default function AppSidebar({
   return (
     <div className="flex flex-1 flex-col md:flex-row">
       {/* Mobile top bar */}
-      <div className="flex h-14 shrink-0 items-center justify-between bg-sidebar px-4 text-white md:hidden">
-        <Link href="/projects" className="flex items-center gap-3 font-semibold">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
-            <CheckSquareIcon size={18} />
-          </span>
-          QA Test Manager
-        </Link>
+      {/* The menu button is on the left because the drawer slides in from the left. */}
+      <div className="flex h-14 shrink-0 items-center gap-2 bg-sidebar px-2 text-white md:hidden">
         <button
           type="button"
           onClick={() => setIsDrawerOpen(true)}
@@ -187,6 +182,12 @@ export default function AppSidebar({
         >
           <MenuIcon />
         </button>
+        <Link href="/projects" className="flex items-center gap-3 font-semibold">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
+            <CheckSquareIcon size={18} />
+          </span>
+          QA Test Manager
+        </Link>
       </div>
 
       {isDrawerOpen && (
