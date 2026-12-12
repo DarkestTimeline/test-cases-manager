@@ -255,14 +255,27 @@ export async function addCases(cfg, formData) {
   return { error: null };
 }
 
-export async function removeCase(cfg, formData) {
-  const linkId = parseIdParam(formData.get(cfg.linkIdField));
-  if (!linkId) return { error: "That test case could not be found." };
+// Removes one or more test cases (every link id in the form) in one go.
+export async function removeCases(cfg, formData) {
+  const linkIds = formData.getAll(cfg.linkIdField);
+  if (linkIds.length === 0) return { error: null };
+  if (!linkIds.every((value) => parseIdParam(value))) {
+    return { error: "That test case could not be found." };
+  }
 
   const supabase = await createClient();
-  const { error } = await supabase.from(cfg.linkTable).delete().eq("id", linkId);
-  if (error) {
-    return { error: `Could not remove the test case: ${error.message}` };
+  // In chunks, so a long list never makes the request address too long.
+  for (let i = 0; i < linkIds.length; i += 100) {
+    const { error } = await supabase
+      .from(cfg.linkTable)
+      .delete()
+      .in("id", linkIds.slice(i, i + 100));
+    if (error) {
+      revalidatePath(cfg.detailPath, "page");
+      return {
+        error: `Could not remove the test cases: ${error.message}`,
+      };
+    }
   }
 
   revalidatePath(cfg.detailPath, "page");

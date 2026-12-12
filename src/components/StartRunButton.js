@@ -116,7 +116,12 @@ export default function StartRunButton({
 
   return (
     <>
-      {variant === "inline" ? (
+      {variant === "secondary" ? (
+        <Button type="button" variant="secondary" onClick={open}>
+          <PlayIcon size={14} className="mr-1.5" />
+          Start run
+        </Button>
+      ) : variant === "inline" ? (
         <button
           type="button"
           onClick={open}

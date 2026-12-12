@@ -15,10 +15,12 @@ import ConfirmButton from "@/components/ConfirmButton";
 import BackLink from "@/components/BackLink";
 import ProgressBar from "@/components/ProgressBar";
 import Card from "@/components/Card";
+import CopyResultsButton from "@/components/CopyResultsButton";
 import DevicesPanel from "@/components/DevicesPanel";
 import EditRunDevices from "@/components/EditRunDevices";
 import LocalTime from "@/components/LocalTime";
 import { PAGE } from "@/lib/pageWidths";
+import { formatResultsHtml, formatResultsText } from "@/lib/resultsText";
 
 const STATUS_ROWS = [
   { key: "pass", label: "Passed", color: "#059669" },
@@ -170,6 +172,24 @@ export default async function RunDetail({ params }) {
     }
   });
   const moduleGroups = Object.values(grouped);
+
+  // The "copy results" content. A finished run, one still in progress and a
+  // cancelled one can all be shared; the text says which it is.
+  const shareable = ["completed", "in_progress", "cancelled"].includes(
+    run.status,
+  );
+  const resultsOptions = shareable && {
+    suiteName: run.suites.name,
+    productName: project.name,
+    buildVersion: run.build_version,
+    os: run.os,
+    moduleGroups,
+    ungrouped,
+    devices: run.devices,
+    state: run.status,
+  };
+  const resultsText = shareable ? formatResultsText(resultsOptions) : null;
+  const resultsHtml = shareable ? formatResultsHtml(resultsOptions) : null;
   const isActive = run.status === "in_progress";
 
   return (
@@ -180,7 +200,7 @@ export default async function RunDetail({ params }) {
       />
 
       <div className="mt-4 grid gap-8 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
-        <aside className="space-y-4 lg:sticky lg:top-8">
+        <aside className="run-aside space-y-4">
           <Card className="space-y-5">
             <div>
               {run.suites.seq_number && (
@@ -250,6 +270,15 @@ export default async function RunDetail({ params }) {
             </dl>
           </Card>
 
+          {isActive && !canManage && (
+            <Card>
+              <p className="text-sm text-slate-500">
+                Only {run.tester_name} or an admin can change this run. You are
+                viewing it read-only.
+              </p>
+            </Card>
+          )}
+
           <DevicesPanel
             devices={run.devices}
             editor={
@@ -263,12 +292,23 @@ export default async function RunDetail({ params }) {
             }
           />
 
-          {isActive && !canManage && (
-            <Card>
-              <p className="text-sm text-slate-500">
-                Only {run.tester_name} or an admin can change this run. You are
-                viewing it read-only.
+          {resultsText && (
+            <Card className="space-y-2">
+              <h3 className="text-sm font-semibold text-slate-700">
+                Share results
+              </h3>
+              {run.status !== "completed" && (
+                <p className="text-xs font-medium text-amber-700">
+                  {"\u26a0\ufe0f "}
+                  {run.status === "in_progress"
+                    ? "This run is still in progress. The copied text says so."
+                    : "This run was cancelled before it finished. The copied text says so."}
+                </p>
+              )}
+              <p className="text-xs text-slate-500">
+                Fill in the [bracketed] parts after pasting.
               </p>
+              <CopyResultsButton plainText={resultsText} html={resultsHtml} />
             </Card>
           )}
 

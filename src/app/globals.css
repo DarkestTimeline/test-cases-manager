@@ -329,3 +329,15 @@
   background-color: #0b1220;
   color: #e2e8f0;
 }
+
+/* The run page's left column stays in view while the results scroll. It can be
+   taller than the window, so it scrolls on its own then, and none of its cards
+   is ever out of reach. Only in the two-column layout (lg and up). */
+@media (min-width: 1024px) {
+  .run-aside {
+    position: sticky;
+    top: 2rem;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+  }
+}

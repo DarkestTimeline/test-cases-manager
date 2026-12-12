@@ -10,7 +10,7 @@ import {
   archiveItem,
   cloneItem,
   createItem,
-  removeCase,
+  removeCases,
   reorderCases,
   updateItem,
 } from "@/lib/collections";
@@ -39,8 +39,8 @@ export async function addTestCasesToSuite(formData) {
   return addCases(SUITES, formData);
 }
 
-export async function removeTestCaseFromSuite(formData) {
-  return removeCase(SUITES, formData);
+export async function removeTestCasesFromSuite(formData) {
+  return removeCases(SUITES, formData);
 }
 
 export async function reorderSuiteCases(parentId, orderedIds) {

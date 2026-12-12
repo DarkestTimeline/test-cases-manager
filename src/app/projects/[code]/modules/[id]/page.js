@@ -5,13 +5,20 @@ import { createClient } from "@/lib/supabase/server";
 import { getProject, getActiveProjects } from "@/lib/project";
 import CloneToProjectButton from "@/components/CloneToProjectButton";
 import { parseIdParam } from "@/lib/params";
-import { addTestCasesToModule, updateModule, cloneModule } from "../actions";
+import {
+  addTestCasesToModule,
+  updateModule,
+  cloneModule,
+  reorderModuleCases,
+  removeTestCasesFromModule,
+} from "../actions";
 import { formatId } from "@/lib/displayId";
 import Button from "@/components/Button";
 import Badge from "@/components/Badge";
 import BackLink from "@/components/BackLink";
-import SortableModuleCases from "./SortableModuleCases";
-import AddTestCasesPicker from "@/components/AddTestCasesPicker";
+import CaseList from "@/components/CaseList";
+import AddTestCasesDialog from "@/components/AddTestCasesDialog";
+import { buildModuleIndex } from "@/lib/moduleIndex";
 import { PAGE } from "@/lib/pageWidths";
 import NameDescriptionForm from "@/components/NameDescriptionForm";
 
@@ -54,12 +61,24 @@ export default async function ModuleDetail({ params }) {
       .is("archived_at", null)
       .order("seq_number"),
   );
-  if (linkedError || casesError) {
-    throw new Error((linkedError || casesError).message);
+  // Which other modules each case is in, for the tags in the dialog.
+  const { data: moduleCasesRaw, error: moduleCasesError } = await fetchAllRows(
+    () =>
+      supabase
+        .from("module_cases")
+        .select("id, test_case_id, modules(id, name, archived_at)")
+        .eq("project_id", project.id)
+        .order("id"),
+  );
+  if (linkedError || casesError || moduleCasesError) {
+    throw new Error((linkedError || casesError || moduleCasesError).message);
   }
 
   const linkedIds = new Set(linkedCases.map((lc) => lc.test_case_id));
-  const availableTestCases = allTestCases.filter((tc) => !linkedIds.has(tc.id));
+  const moduleIndex = buildModuleIndex(moduleCasesRaw);
+  const pickerCases = allTestCases
+    .filter((tc) => !linkedIds.has(tc.id))
+    .map((tc) => ({ ...tc, modules: moduleIndex[tc.id] ?? [] }));
 
   return (
     <main className={PAGE.standard}>
@@ -105,28 +124,33 @@ export default async function ModuleDetail({ params }) {
         className="space-y-3 mb-8 border-b pb-6"
       />
 
-      <h2 className="mb-2">Test Cases in this Module</h2>
-      <SortableModuleCases
-        linkedCases={linkedCases}
-        moduleId={mod.id}
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2>Test Cases in this Module</h2>
+        <AddTestCasesDialog
+          action={addTestCasesToModule}
+          parentField="moduleId"
+          parentId={mod.id}
+          parentName={mod.name}
+          parentLabel="module"
+          cases={pickerCases}
+          casePrefix={project.code}
+        />
+      </div>
+      <CaseList
+        items={linkedCases.map((lc) => ({
+          id: lc.id,
+          testCase: lc.test_cases,
+          module: null,
+        }))}
         casePrefix={project.code}
+        projectCode={project.code}
+        parentId={mod.id}
+        parentLabel="module"
+        parentField="moduleId"
+        linkField="moduleCaseId"
+        reorder={reorderModuleCases}
+        remove={removeTestCasesFromModule}
       />
-
-      <h2 className="mb-2 mt-6">Add Test Cases</h2>
-      {availableTestCases.length === 0 ? (
-        <p className="text-slate-500">
-          All test cases are already in this module.
-        </p>
-      ) : (
-        <ActionForm action={addTestCasesToModule} className="space-y-4">
-          <input type="hidden" name="moduleId" value={mod.id} />
-          <AddTestCasesPicker
-            moduleGroups={[]}
-            ungrouped={availableTestCases}
-          />
-          <Button type="submit">Add Selected</Button>
-        </ActionForm>
-      )}
     </main>
   );
 }

@@ -5,13 +5,21 @@ import { createClient } from "@/lib/supabase/server";
 import { getProject, getActiveProjects } from "@/lib/project";
 import CloneToProjectButton from "@/components/CloneToProjectButton";
 import { parseIdParam } from "@/lib/params";
-import { addTestCasesToSuite, updateSuite, cloneSuite } from "../actions";
+import {
+  addTestCasesToSuite,
+  updateSuite,
+  cloneSuite,
+  reorderSuiteCases,
+  removeTestCasesFromSuite,
+} from "../actions";
 import { formatId } from "@/lib/displayId";
 import Button from "@/components/Button";
 import Badge from "@/components/Badge";
 import BackLink from "@/components/BackLink";
-import SortableSuiteCases from "./SortableSuiteCases";
-import AddTestCasesPicker from "@/components/AddTestCasesPicker";
+import CaseList from "@/components/CaseList";
+import StartRunButton from "@/components/StartRunButton";
+import AddTestCasesDialog from "@/components/AddTestCasesDialog";
+import { buildModuleIndex } from "@/lib/moduleIndex";
 import { PAGE } from "@/lib/pageWidths";
 import NameDescriptionForm from "@/components/NameDescriptionForm";
 
@@ -67,40 +75,17 @@ export default async function SuiteDetail({ params }) {
     throw new Error((linkedError || casesError || moduleCasesError).message);
   }
 
-  const moduleCases = moduleCasesRaw.filter(
-    (mc) => mc.modules && !mc.modules.archived_at,
-  );
-
   const linkedIds = new Set(linkedCases.map((lc) => lc.test_case_id));
-  const availableTestCases = allTestCases.filter((tc) => !linkedIds.has(tc.id));
-
-  const moduleByTestCaseId = {};
-  // A case in several modules is listed under the first one by name (A-Z), the
-  // same rule a run uses, so the choice never changes between page loads.
-  [...moduleCases]
-    .sort(
-      (a, b) =>
-        a.modules.name.toLowerCase().localeCompare(b.modules.name.toLowerCase()) ||
-        a.modules.id.localeCompare(b.modules.id),
-    )
-    .forEach((mc) => {
-      if (!moduleByTestCaseId[mc.test_case_id]) {
-        moduleByTestCaseId[mc.test_case_id] = mc.modules;
-      }
-    });
-
-  const grouped = {};
-  const ungrouped = [];
-  availableTestCases.forEach((tc) => {
-    const mod = moduleByTestCaseId[tc.id];
-    if (mod) {
-      if (!grouped[mod.id]) grouped[mod.id] = { module: mod, cases: [] };
-      grouped[mod.id].cases.push(tc);
-    } else {
-      ungrouped.push(tc);
-    }
-  });
-  const moduleGroups = Object.values(grouped);
+  const moduleIndex = buildModuleIndex(moduleCasesRaw);
+  const pickerCases = allTestCases
+    .filter((tc) => !linkedIds.has(tc.id))
+    .map((tc) => ({ ...tc, modules: moduleIndex[tc.id] ?? [] }));
+  // The list groups cases by their first module, like a run does.
+  const caseItems = linkedCases.map((lc) => ({
+    id: lc.id,
+    testCase: lc.test_cases,
+    module: moduleIndex[lc.test_case_id]?.[0] ?? null,
+  }));
 
   return (
     <main className={PAGE.standard}>
@@ -146,28 +131,40 @@ export default async function SuiteDetail({ params }) {
         className="space-y-3 mb-8 border-b pb-6"
       />
 
-      <h2 className="mb-2">Test Cases in this Suite</h2>
-      <SortableSuiteCases
-        linkedCases={linkedCases}
-        suiteId={suite.id}
-        casePrefix={project.code}
-      />
-
-      <h2 className="mb-2 mt-6">Add Test Cases</h2>
-      {availableTestCases.length === 0 ? (
-        <p className="text-slate-500">
-          All test cases are already in this suite.
-        </p>
-      ) : (
-        <ActionForm action={addTestCasesToSuite} className="space-y-4">
-          <input type="hidden" name="suiteId" value={suite.id} />
-          <AddTestCasesPicker
-            moduleGroups={moduleGroups}
-            ungrouped={ungrouped}
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2>Test Cases in this Suite</h2>
+        <div className="flex items-center gap-2">
+          {!suite.archived_at && !project.archived_at && (
+            <StartRunButton
+              projectCode={project.code}
+              suiteId={suite.id}
+              variant="secondary"
+            />
+          )}
+          <AddTestCasesDialog
+            action={addTestCasesToSuite}
+            parentField="suiteId"
+            parentId={suite.id}
+            parentName={suite.name}
+            parentLabel="suite"
+            cases={pickerCases}
+            casePrefix={project.code}
+            grouped
           />
-          <Button type="submit">Add Selected</Button>
-        </ActionForm>
-      )}
+        </div>
+      </div>
+      <CaseList
+        items={caseItems}
+        casePrefix={project.code}
+        projectCode={project.code}
+        parentId={suite.id}
+        parentLabel="suite"
+        parentField="suiteId"
+        linkField="suiteCaseId"
+        reorder={reorderSuiteCases}
+        remove={removeTestCasesFromSuite}
+        groupable
+      />
     </main>
   );
 }

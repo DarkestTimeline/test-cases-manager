@@ -154,7 +154,7 @@ export default async function ProjectsPage({ searchParams }) {
                         action={
                           showingArchived ? restoreProject : archiveProject
                         }
-                        errorClassName="mt-1 max-w-48 text-xs text-danger"
+                        errorClassName="mt-1 max-w-xs text-xs text-danger"
                       >
                         <input
                           type="hidden"
