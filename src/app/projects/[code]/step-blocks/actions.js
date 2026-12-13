@@ -6,9 +6,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseIdParam } from "@/lib/params";
 import { FIX_FIELDS_MESSAGE, formFailure, formSuccess } from "@/lib/formState";
-import { findProject, PROJECT_UNAVAILABLE_MESSAGE } from "@/lib/projectAction";
+import {
+  findProject,
+  findProjectByCode,
+  PROJECT_UNAVAILABLE_MESSAGE,
+} from "@/lib/projectAction";
 import { readStepBlockForm, validateStepBlock } from "@/lib/stepBlockValidation";
-import { normalizeSteps, stepsToText } from "@/lib/steps";
+import {
+  MAX_STEPS_PAYLOAD,
+  cleanSteps,
+  isBlockRef,
+  normalizeSteps,
+  stepsToText,
+} from "@/lib/steps";
 import { refreshStepsText } from "@/lib/stepBlocks";
 
 const LIST_PATH = "/projects/[code]/step-blocks";
@@ -48,6 +58,52 @@ export async function createStepBlock(prevState, formData) {
 
   revalidatePath(LIST_PATH, "page");
   redirect(`/projects/${project.code}/step-blocks`);
+}
+
+// Creates a Step Block from a title and a list of steps sent by a client
+// component (the "save as step block" and "new step block" dialogs of the test
+// case form) and returns it instead of redirecting.
+// Returns { ok: true, block } or { error }.
+export async function createStepBlockInline(projectCode, title, steps) {
+  const list = Array.isArray(steps) ? steps : [];
+  if (JSON.stringify(list).length > MAX_STEPS_PAYLOAD) {
+    return { error: "The steps contain too much content. Shorten them and try again." };
+  }
+  const values = {
+    title: typeof title === "string" ? title.trim() : "",
+    // A Step Block holds plain steps only.
+    steps: cleanSteps(list).filter((step) => !isBlockRef(step)),
+    stepsError: null,
+  };
+  const fieldErrors = validateStepBlock(values);
+  if (fieldErrors.title) return { error: fieldErrors.title };
+  if (fieldErrors.stepRows) {
+    const first = Math.min(...Object.keys(fieldErrors.stepRows).map(Number));
+    return { error: `Step ${first + 1}: ${fieldErrors.stepRows[first]}` };
+  }
+  if (fieldErrors.steps) return { error: fieldErrors.steps };
+
+  const supabase = await createClient();
+  const project = await findProjectByCode(supabase, projectCode);
+  if (!project) return { error: PROJECT_UNAVAILABLE_MESSAGE };
+
+  const cleanList = normalizeSteps(values.steps);
+  const { data: block, error } = await supabase
+    .from("step_blocks")
+    .insert({
+      project_id: project.id,
+      title: values.title,
+      steps: cleanList,
+      steps_text: stepsToText(cleanList),
+    })
+    .select("id, seq_number, title, steps, archived_at")
+    .single();
+  if (error) {
+    return { error: `Could not create the step block: ${error.message}` };
+  }
+
+  revalidatePath(LIST_PATH, "page");
+  return { ok: true, block };
 }
 
 export async function updateStepBlock(prevState, formData) {

@@ -11,9 +11,13 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseIdParam } from "./params";
-import { readNameForm, validateNameForm } from "./nameValidation";
+import { cleanText, readNameForm, validateNameForm } from "./nameValidation";
 import { FIX_FIELDS_MESSAGE, formFailure, formSuccess } from "./formState";
-import { findProject, PROJECT_UNAVAILABLE_MESSAGE } from "./projectAction";
+import {
+  findProject,
+  findProjectByCode,
+  PROJECT_UNAVAILABLE_MESSAGE,
+} from "./projectAction";
 import { setArchivedFlag } from "./archive";
 
 export const MODULES = {
@@ -89,6 +93,46 @@ export async function createItem(cfg, prevState, formData) {
 
   revalidatePath(cfg.listPath, "page");
   redirect(`/projects/${project.code}/${cfg.route}/${created.id}`);
+}
+
+// Creates an item from just a name and hands it back instead of redirecting:
+// for "create it right here" controls inside other forms (for example a new
+// module while writing a test case). An active item that already has this name
+// (in any capitalisation) is returned as it is, not duplicated.
+// Returns { ok: true, item: { id, name }, existed } or { error }.
+export async function createNamedItem(cfg, projectCode, rawName) {
+  const values = { name: cleanText(rawName) };
+  const fieldErrors = validateNameForm(values, cfg.Noun);
+  if (fieldErrors.name) return { error: fieldErrors.name };
+
+  const supabase = await createClient();
+  const project = await findProjectByCode(supabase, projectCode);
+  if (!project) return { error: PROJECT_UNAVAILABLE_MESSAGE };
+
+  const { data: active, error: readError } = await supabase
+    .from(cfg.table)
+    .select("id, name")
+    .eq("project_id", project.id)
+    .is("archived_at", null);
+  if (readError) {
+    return { error: `Could not check the existing ${cfg.noun}s: ${readError.message}` };
+  }
+  const match = active.find(
+    (item) => item.name.toLowerCase() === values.name.toLowerCase(),
+  );
+  if (match) return { ok: true, item: match, existed: true };
+
+  const { data: created, error } = await supabase
+    .from(cfg.table)
+    .insert({ project_id: project.id, name: values.name })
+    .select("id, name")
+    .single();
+  if (error) {
+    return { error: `Could not create the ${cfg.noun}: ${error.message}` };
+  }
+
+  revalidatePath(cfg.listPath, "page");
+  return { ok: true, item: created, existed: false };
 }
 
 export async function updateItem(cfg, prevState, formData) {

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Modal from "@/components/Modal";
+import Button from "@/components/Button";
 import { formatId } from "@/lib/displayId";
 import { richTextToPlainText } from "@/lib/richText";
 import { cleanSteps, normalizeSteps, stepsToText } from "@/lib/steps";
@@ -10,7 +11,7 @@ import { cleanSteps, normalizeSteps, stepsToText } from "@/lib/steps";
 // Dialog for choosing a Step Block to add to a test case. It is rendered into
 // document.body, outside the test case <form>: a search box inside a form would
 // submit the whole form when Enter is pressed.
-export default function BlockPicker({ blocks, projectCode, onPick, onClose }) {
+export default function BlockPicker({ blocks, onPick, onCreateNew, onClose }) {
   const [query, setQuery] = useState("");
 
   const entries = useMemo(
@@ -41,16 +42,8 @@ export default function BlockPicker({ blocks, projectCode, onPick, onClose }) {
 
       {entries.length === 0 ? (
         <p className="text-sm text-slate-600">
-          There are no step blocks in this project yet.{" "}
-          <a
-            href={`/projects/${projectCode}/step-blocks/new`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary underline"
-          >
-            Create one
-          </a>
-          , then come back.
+          There are no step blocks in this project yet. Create the first one
+          to get started.
         </p>
       ) : (
         <>
@@ -100,7 +93,14 @@ export default function BlockPicker({ blocks, projectCode, onPick, onClose }) {
         </>
       )}
 
-      <div className="mt-4 flex justify-end">
+      <div className="mt-4 flex items-center justify-between gap-3">
+        {onCreateNew ? (
+          <Button type="button" variant="secondary" size="sm" onClick={onCreateNew}>
+            + New step block
+          </Button>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           onClick={onClose}

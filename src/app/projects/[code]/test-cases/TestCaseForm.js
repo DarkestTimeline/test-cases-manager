@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Field, { RequiredNote } from "@/components/Field";
 import FormSubmitButton from "@/components/FormSubmitButton";
 import RichTextEditor from "@/components/RichTextEditor";
 import StepsEditor from "@/components/StepsEditor";
+import ModulePicker from "@/components/ModulePicker";
 import { PRIORITIES } from "@/lib/testCaseValidation";
 import { formatStatusLabel } from "@/lib/formatLabel";
 
@@ -23,7 +24,13 @@ export default function TestCaseForm({
   const [state, formAction] = useActionState(action, initialState);
   const values = state.values ?? initialValues;
   const errors = state.fieldErrors ?? {};
-  const selectedModules = new Set(values.moduleIds);
+  // Modules created from inside this form. They are kept here (not inside the
+  // form element) so they survive the form being redrawn after a failed save.
+  const [createdModules, setCreatedModules] = useState([]);
+  const allModules = [
+    ...modules,
+    ...createdModules.filter((c) => !modules.some((m) => m.id === c.id)),
+  ].sort((a, b) => a.name.localeCompare(b.name));
   const inputClass = (name) =>
     `w-full border rounded p-2${errors[name] ? " border-danger" : ""}`;
 
@@ -99,27 +106,16 @@ export default function TestCaseForm({
           </select>
         </Field>
 
-        {modules.length > 0 && (
-          <div>
-            <p className="text-sm font-medium mb-1">Modules</p>
-            <div className="space-y-1">
-              {modules.map((mod) => (
-                <label
-                  key={mod.id}
-                  className="flex items-center gap-2 border rounded p-2"
-                >
-                  <input
-                    type="checkbox"
-                    name="moduleIds"
-                    value={mod.id}
-                    defaultChecked={selectedModules.has(mod.id)}
-                  />
-                  {mod.name}
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
+        <ModulePicker
+          projectCode={projectCode}
+          modules={allModules}
+          selectedIds={values.moduleIds}
+          onCreated={(created) =>
+            setCreatedModules((prev) =>
+              prev.some((m) => m.id === created.id) ? prev : [...prev, created],
+            )
+          }
+        />
       </div>
 
       <FormSubmitButton pendingLabel={pendingLabel}>

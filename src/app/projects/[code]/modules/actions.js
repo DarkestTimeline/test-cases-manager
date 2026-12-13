@@ -10,6 +10,7 @@ import {
   archiveItem,
   cloneItem,
   createItem,
+  createNamedItem,
   removeCases,
   reorderCases,
   updateItem,
@@ -17,6 +18,10 @@ import {
 
 export async function createModule(prevState, formData) {
   return createItem(MODULES, prevState, formData);
+}
+
+export async function createModuleInline(projectCode, name) {
+  return createNamedItem(MODULES, projectCode, name);
 }
 
 export async function updateModule(prevState, formData) {

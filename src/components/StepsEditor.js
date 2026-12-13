@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   closestCenter,
@@ -19,6 +19,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import RichTextEditor from "@/components/RichTextEditor";
 import BlockPicker from "@/components/BlockPicker";
+import StepBlockDialog from "@/components/StepBlockDialog";
 import StepsView from "@/components/StepsView";
 import Button from "@/components/Button";
 import { MoreIcon, PlusIcon, StepBlocksIcon } from "@/components/icons";
@@ -51,7 +52,13 @@ import {
 //   blocks        [{ id, seq_number, title, steps, archived_at }] the blocks
 //                 that can be used here (active ones) plus any the steps
 //                 already refer to; omit to switch blocks off
-//   projectCode   used for the links to the blocks
+//   projectCode   used for the links to the blocks, and to create new ones
+//   onChange      optional; called with the current rows whenever they change
+//                 (pass a stable function, such as a state setter)
+//
+// With `blocks`, the editor can also create Step Blocks on the spot: "Save as
+// step block" turns chosen steps into a block, and the block picker has a
+// "New step block" button.
 
 const MENU_ITEM =
   "block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent";
@@ -280,8 +287,10 @@ export default function StepsEditor({
   errors = {},
   blocks,
   projectCode,
+  onChange,
 }) {
   const allowBlocks = Array.isArray(blocks);
+  const dndId = useId();
   const [rows, setRows] = useState(() => {
     const initial = cleanSteps(defaultValue);
     if (initial.length) return initial;
@@ -292,15 +301,27 @@ export default function StepsEditor({
   const [focusId, setFocusId] = useState(null);
   // Where the block picker will insert, or null while it is closed.
   const [pickerAt, setPickerAt] = useState(null);
+  // Blocks created from this editor, and the dialog that creates them:
+  // { kind: "new", at } or { kind: "save", selected: [row indexes] }.
+  const [createdBlocks, setCreatedBlocks] = useState([]);
+  const [dialog, setDialog] = useState(null);
 
+  const allBlocks = useMemo(() => {
+    const known = new Set((blocks ?? []).map((block) => block.id));
+    return [...(blocks ?? []), ...createdBlocks.filter((block) => !known.has(block.id))];
+  }, [blocks, createdBlocks]);
   const blockMap = useMemo(
-    () => Object.fromEntries((blocks ?? []).map((block) => [block.id, block])),
-    [blocks],
+    () => Object.fromEntries(allBlocks.map((block) => [block.id, block])),
+    [allBlocks],
   );
   const activeBlocks = useMemo(
-    () => (blocks ?? []).filter((block) => !block.archived_at),
-    [blocks],
+    () => allBlocks.filter((block) => !block.archived_at),
+    [allBlocks],
   );
+
+  useEffect(() => {
+    onChange?.(rows);
+  }, [rows, onChange]);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -358,6 +379,33 @@ export default function StepsEditor({
     insertAt(position, newBlockRef(block.id), false);
   }
 
+  // The rows a "save as step block" dialog starts with ticked: the first run
+  // of plain steps that sit next to each other.
+  function firstPlainRun() {
+    const start = rows.findIndex((row) => !isBlockRef(row) && !isStepEmpty(row));
+    if (start === -1) return [];
+    const run = [];
+    for (let i = start; i < rows.length && !isBlockRef(rows[i]); i++) run.push(i);
+    return run;
+  }
+
+  function blockCreated(block, first, last) {
+    setCreatedBlocks((prev) =>
+      prev.some((b) => b.id === block.id) ? prev : [...prev, block],
+    );
+    if (dialog?.kind === "save") {
+      // The chosen steps become the block's reference, in the same place.
+      setRows((prev) => [
+        ...prev.slice(0, first),
+        newBlockRef(block.id),
+        ...prev.slice(last + 1),
+      ]);
+    } else {
+      insertAt(dialog?.at ?? rows.length, newBlockRef(block.id), false);
+    }
+    setDialog(null);
+  }
+
   function handleDragEnd({ active, over }) {
     if (!over || active.id === over.id) return;
     setRows((prev) => {
@@ -384,6 +432,12 @@ export default function StepsEditor({
       }
       items.push({ label: "Remove block", onClick: () => remove(index) });
     } else {
+      if (allowBlocks && !isStepEmpty(row)) {
+        items.push({
+          label: "Save as step block...",
+          onClick: () => setDialog({ kind: "save", selected: [index] }),
+        });
+      }
       items.push(
         { label: "Duplicate", disabled: !canAdd, onClick: () => duplicate(index) },
         { label: "Delete", onClick: () => remove(index) },
@@ -403,7 +457,7 @@ export default function StepsEditor({
       </div>
 
       <DndContext
-        id="steps-editor"
+        id={dndId}
         sensors={sensors}
         collisionDetection={closestCenter}
         onDragEnd={handleDragEnd}
@@ -464,6 +518,18 @@ export default function StepsEditor({
             </span>
           </Button>
         )}
+        {allowBlocks && rows.some((row) => !isBlockRef(row) && !isStepEmpty(row)) && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => setDialog({ kind: "save", selected: firstPlainRun() })}
+          >
+            <span className="inline-flex items-center gap-1">
+              <StepBlocksIcon size={14} /> Save as step block
+            </span>
+          </Button>
+        )}
         {!canAdd && (
           <span className="text-xs text-slate-500">
             A test case can have at most {MAX_STEPS} steps.
@@ -474,9 +540,24 @@ export default function StepsEditor({
       {pickerAt !== null && (
         <BlockPicker
           blocks={activeBlocks}
-          projectCode={projectCode}
           onPick={pickBlock}
+          onCreateNew={() => {
+            setDialog({ kind: "new", at: pickerAt });
+            setPickerAt(null);
+          }}
           onClose={() => setPickerAt(null)}
+        />
+      )}
+
+      {dialog && (
+        <StepBlockDialog
+          projectCode={projectCode}
+          rows={dialog.kind === "save" ? rows : null}
+          labels={labels}
+          blockMap={blockMap}
+          initialSelected={dialog.selected}
+          onCreated={blockCreated}
+          onClose={() => setDialog(null)}
         />
       )}
     </div>
