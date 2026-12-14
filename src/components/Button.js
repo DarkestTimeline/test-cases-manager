@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Spinner from "./Spinner";
 
 const VARIANT_STYLES = {
   primary: "bg-primary text-white hover:bg-primary-hover",
@@ -28,6 +29,8 @@ export default function Button({
   size = "md",
   href,
   className = "",
+  loading = false,
+  disabled = false,
   children,
   ...rest
 }) {
@@ -41,8 +44,17 @@ export default function Button({
     ? "inline-flex items-center font-medium"
     : "inline-flex items-center justify-center rounded font-medium";
   const sizing = isGhost ? "text-xs" : SIZE_STYLES[size];
+  const isDisabled = disabled || loading;
+  // Pressing a button squashes it a little; the colour change is smoothed.
+  const feel =
+    "transition-[transform,background-color,color,opacity,box-shadow] duration-150 motion-safe:active:scale-[0.97] disabled:active:scale-100";
+  const state = loading
+    ? "opacity-80 cursor-wait"
+    : disabled
+      ? "opacity-40 cursor-not-allowed"
+      : "";
   const classes =
-    `${shape} ${sizing} ${VARIANT_STYLES[variant]} ${rest.disabled ? "opacity-40 cursor-not-allowed" : ""} ${className}`.trim();
+    `${shape} ${sizing} ${VARIANT_STYLES[variant]} ${feel} ${state} ${className}`.trim();
 
   if (href) {
     return (
@@ -53,7 +65,13 @@ export default function Button({
   }
 
   return (
-    <button className={classes} {...rest}>
+    <button
+      className={classes}
+      disabled={isDisabled}
+      aria-busy={loading || undefined}
+      {...rest}
+    >
+      {loading && <Spinner size={14} className="mr-2" />}
       {children}
     </button>
   );

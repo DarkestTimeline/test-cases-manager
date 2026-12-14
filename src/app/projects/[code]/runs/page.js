@@ -286,13 +286,13 @@ export default async function RunsDashboard({ params, searchParams }) {
             </div>
           ) : (
             <>
-              <ul className="space-y-3">
+              <ul className="stagger space-y-3">
                 {runs.map((run) => {
                   const counts = countsFor(run);
                   return (
                     <li key={run.id}>
                       <Link href={`${base}/runs/${run.id}`} className="block">
-                        <Card className="hover:border-primary transition-colors">
+                        <Card interactive>
                           <div className="flex justify-between items-start gap-3">
                             <div className="min-w-0">
                               <span className="font-semibold">

@@ -13,7 +13,6 @@ import Button from "./Button";
 import Modal from "./Modal";
 import SearchInput from "./SearchInput";
 import {
-  ChevronDownIcon,
   ChevronRightIcon,
   CloseIcon,
   PlusIcon,
@@ -291,11 +290,12 @@ function DialogBody({
                       onClick={() => toggleGroup(group.key)}
                       className="flex items-center gap-2 text-sm font-medium text-slate-700"
                     >
-                      {isOpen ? (
-                        <ChevronDownIcon size={16} />
-                      ) : (
-                        <ChevronRightIcon size={16} />
-                      )}
+                      <ChevronRightIcon
+                        size={16}
+                        className={`transition-transform duration-200 ${
+                          isOpen ? "rotate-90" : ""
+                        }`}
+                      />
                       {group.label} ({group.cases.length})
                     </button>
                     <Button
@@ -307,7 +307,7 @@ function DialogBody({
                     </Button>
                   </div>
                   {isOpen && (
-                    <div className="divide-y border-t">
+                    <div className="expand-in divide-y border-t">
                       {group.cases.slice(0, MAX_ROWS).map(row)}
                       <TooMany shown={MAX_ROWS} total={group.cases.length} />
                     </div>
@@ -340,7 +340,8 @@ function DialogBody({
           </Button>
           <Button
             type="submit"
-            disabled={(!collect && selected.size === 0) || isPending}
+            disabled={!collect && selected.size === 0}
+            loading={isPending}
           >
             {isPending
               ? "Adding..."

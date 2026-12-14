@@ -1,4 +1,6 @@
 import { buildListHref } from "@/lib/listHref";
+import EmptyState from "@/components/EmptyState";
+import { SuitesIcon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/server";
 import { readSearchParams } from "@/lib/params";
 import Link from "next/link";
@@ -111,19 +113,24 @@ export default async function SuitesList({ params, searchParams }) {
       </form>
 
       {suites.length === 0 ? (
-        <p className="text-slate-500">
-          {search
+        <EmptyState
+          icon={SuitesIcon}
+          title={
+            search
             ? "No suites match your search."
             : showingArchived
               ? "No archived suites."
-              : "No suites yet."}
-        </p>
+              : "No suites yet."
+          }
+        >
+          {!search && !showingArchived && "A suite is the set of test cases you run together. Create one, then start a run from it."}
+        </EmptyState>
       ) : (
         <>
-          <ul className="space-y-3">
+          <ul className="stagger space-y-3">
             {suites.map((suite) => (
               <li key={suite.id}>
-              <Card className="flex justify-between items-start gap-3">
+              <Card interactive className="flex justify-between items-start gap-3">
                 <Link href={`${base}/suites/${suite.id}`} className="flex-1">
                   <span className="font-semibold">
                     {suite.seq_number && (

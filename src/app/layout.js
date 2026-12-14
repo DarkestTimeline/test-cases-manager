@@ -4,6 +4,7 @@ import "./globals.css";
 import { createClient } from "@/lib/supabase/server";
 import AppSidebar from "@/components/AppSidebar";
 import ThemeScript from "@/components/ThemeScript";
+import RouteProgress from "@/components/RouteProgress";
 import ThemeSync from "@/components/ThemeSync";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -66,6 +67,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <ThemeSync />
+        <RouteProgress />
         {profile ? (
           <AppSidebar
             profile={profile}

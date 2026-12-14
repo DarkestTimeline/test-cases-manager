@@ -64,7 +64,7 @@ export default function RowMenu({
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 z-30 mt-1 w-48 rounded-lg border bg-white py-1 shadow-lg"
+          className="menu-pop absolute right-0 z-30 mt-1 w-48 rounded-lg border bg-white py-1 shadow-lg"
         >
           {projects.length > 0 && (
             <button

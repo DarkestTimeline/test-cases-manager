@@ -14,7 +14,7 @@ import RichTextEditor from "@/components/RichTextEditor";
 import RichTextView from "@/components/RichTextView";
 import { isRichTextEmpty } from "@/lib/richText";
 import { formatStatusLabel } from "@/lib/formatLabel";
-import { ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
+import { CheckIcon, ChevronRightIcon } from "@/components/icons";
 
 function summarize(results) {
   const counts = countByStatus(results);
@@ -62,11 +62,12 @@ function ModuleSection({
         >
           <span className="flex items-center gap-2">
             <span className="text-slate-500">
-              {isExpanded ? (
-                <ChevronDownIcon size={16} />
-              ) : (
-                <ChevronRightIcon size={16} />
-              )}
+              <ChevronRightIcon
+                size={16}
+                className={`transition-transform duration-200 ${
+                  isExpanded ? "rotate-90" : ""
+                }`}
+              />
             </span>
             {title}
           </span>
@@ -79,7 +80,7 @@ function ModuleSection({
         </button>
       </h2>
       {isExpanded && (
-        <ul id={panelId} className="space-y-3">
+        <ul id={panelId} className="expand-in space-y-3">
           {results.map((result) => (
             <ResultItem
               key={result.id}
@@ -220,6 +221,8 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
   const [notes, setNotes] = useState(result.notes || "");
   const [isHovered, setIsHovered] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  // Counts successful saves; each one replays the little "Saved" tick.
+  const [savedTick, setSavedTick] = useState(0);
 
   // Per-step results. The case status follows from them (rolled up here for
   // an instant screen update, and by the database for the saved value) until
@@ -288,7 +291,9 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
         setOverridden(previousOverridden);
         onStatusChange?.(result.id, previous);
         setSaveError(error);
+        return;
       }
+      setSavedTick((tick) => tick + 1);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isLocked, status, overridden, notes, result.id, runId, onStatusChange],
@@ -339,6 +344,7 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
         setSaveError(message);
         return;
       }
+      setSavedTick((tick) => tick + 1);
 
       // The saved status wins if it differs from the one worked out here.
       if (
@@ -359,6 +365,7 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
     setSaveError(null);
     const error = await saveNote(notes);
     if (error) setSaveError(`The note was not saved: ${error}`);
+    else setSavedTick((tick) => tick + 1);
   }
 
   useEffect(() => {
@@ -402,9 +409,21 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
           )}
           {result.title}
         </h3>
-        <Badge className={STATUS_STYLES[status]}>
-          {formatStatusLabel(status)}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {savedTick > 0 && (
+            <span
+              key={savedTick}
+              role="status"
+              className="saved-flash inline-flex items-center gap-1 text-xs font-medium text-success"
+            >
+              <CheckIcon size={12} />
+              Saved
+            </span>
+          )}
+          <Badge className={STATUS_STYLES[status]}>
+            {formatStatusLabel(status)}
+          </Badge>
+        </div>
       </div>
 
       {hasSteps ? (

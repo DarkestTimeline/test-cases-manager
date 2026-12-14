@@ -150,7 +150,7 @@ export default function StartRunButton({
               {loadError}
             </p>
           ) : suites === null ? (
-            <div aria-busy="true" className="space-y-4 motion-safe:animate-pulse">
+            <div aria-busy="true" className="space-y-4">
               <span className="sr-only">Loading suites…</span>
               {[0, 1, 2].map((i) => (
                 <div key={i}>

@@ -263,7 +263,7 @@ export default function AppSidebar({
 
               {menu === "switcher" && (
                 <div
-                  className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-lg border bg-white py-1 text-slate-700 shadow-lg ${
+                  className={`menu-pop menu-pop-left absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-lg border bg-white py-1 text-slate-700 shadow-lg ${
                     collapsed
                       ? "md:left-full md:right-auto md:top-0 md:ml-2 md:mt-0 md:w-64"
                       : ""
@@ -428,7 +428,7 @@ export default function AppSidebar({
 
             {menu === "account" && (
               <div
-                className={`absolute bottom-full left-0 right-0 z-50 mb-2 rounded-lg border bg-white py-1 text-slate-700 shadow-lg ${
+                className={`menu-pop menu-pop-up absolute bottom-full left-0 right-0 z-50 mb-2 rounded-lg border bg-white py-1 text-slate-700 shadow-lg ${
                   collapsed
                     ? "md:bottom-0 md:left-full md:right-auto md:mb-0 md:ml-2 md:w-56"
                     : ""

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Badge from "./Badge";
-import { ChevronDownIcon, ChevronRightIcon } from "./icons";
+import { ChevronRightIcon } from "./icons";
 
 export default function CollapsibleFilters({ children, activeCount }) {
   const [isOpen, setIsOpen] = useState(activeCount > 0);
@@ -15,7 +15,12 @@ export default function CollapsibleFilters({ children, activeCount }) {
         aria-expanded={isOpen}
         className="flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-primary mb-2"
       >
-        {isOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+        <ChevronRightIcon
+          size={16}
+          className={`transition-transform duration-200 ${
+            isOpen ? "rotate-90" : ""
+          }`}
+        />
         More Filters
         {activeCount > 0 && (
           <Badge className="bg-primary-light text-primary">
@@ -23,7 +28,7 @@ export default function CollapsibleFilters({ children, activeCount }) {
           </Badge>
         )}
       </button>
-      <div className={isOpen ? undefined : "hidden"}>{children}</div>
+      <div className={isOpen ? "expand-in" : "hidden"}>{children}</div>
     </div>
   );
 }

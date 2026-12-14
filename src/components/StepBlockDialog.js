@@ -234,7 +234,12 @@ export default function StepBlockDialog({
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="button" onClick={create} disabled={!canCreate}>
+        <Button
+          type="button"
+          onClick={create}
+          disabled={!canCreate && !pending}
+          loading={pending}
+        >
           {pending ? "Creating..." : "Create step block"}
         </Button>
       </div>

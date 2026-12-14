@@ -1,4 +1,6 @@
 import { buildListHref } from "@/lib/listHref";
+import EmptyState from "@/components/EmptyState";
+import { TestCasesIcon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { formatId } from "@/lib/displayId";
@@ -175,19 +177,24 @@ export default async function TestCasesList({ params, searchParams }) {
       </AutoSubmitForm>
 
       {testCases.length === 0 ? (
-        <p className="text-slate-500">
-          {search || advancedFilterCount > 0
+        <EmptyState
+          icon={TestCasesIcon}
+          title={
+            search || advancedFilterCount > 0
             ? "No test cases match your filters."
             : showingArchived
               ? "No archived test cases."
-              : "No test cases yet."}
-        </p>
+              : "No test cases yet."
+          }
+        >
+          {!search && advancedFilterCount === 0 && !showingArchived && "Test cases describe what to check, step by step."}
+        </EmptyState>
       ) : (
         <>
-          <ul className="space-y-3">
+          <ul className="stagger space-y-3">
             {testCases.map((tc) => (
               <li key={tc.id}>
-              <Card className="flex justify-between items-start gap-3 transition-colors hover:border-primary">
+              <Card interactive className="flex justify-between items-start gap-3">
                 <Link href={`${base}/test-cases/${tc.id}/edit`} className="flex-1">
                   <span className="font-semibold text-slate-900">
                     {tc.seq_number && (

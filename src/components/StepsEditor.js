@@ -100,7 +100,7 @@ function StepMenu({ label, items }) {
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 z-30 mt-1 w-52 rounded-lg border bg-white py-1 shadow-lg"
+          className="menu-pop absolute right-0 z-30 mt-1 w-52 rounded-lg border bg-white py-1 shadow-lg"
         >
           {items.map((item) => (
             <button

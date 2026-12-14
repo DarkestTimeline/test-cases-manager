@@ -90,7 +90,7 @@ export default function ExportTestCases({ projectCode, suites, modules }) {
         </Field>
       </div>
 
-      <Button onClick={handleExport} disabled={isExporting}>
+      <Button onClick={handleExport} loading={isExporting}>
         {isExporting ? "Exporting..." : "Export Test Cases"}
       </Button>
 

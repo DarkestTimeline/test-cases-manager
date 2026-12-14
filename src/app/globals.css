@@ -362,3 +362,211 @@
     overflow-y: auto;
   }
 }
+
+
+/* ===== Motion =====
+   Everything here animates only transform, opacity or clip-path (cheap, runs
+   off the main thread). Anything that moves sits inside the "no-preference"
+   block, so people who ask for less motion get none of it; the loading
+   spinner is the one exception, because it carries meaning. */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --shimmer: rgb(255 255 255 / 0.55);
+}
+.dark {
+  --shimmer: rgb(255 255 255 / 0.07);
+}
+
+/* Loading bar under the browser chrome while a page is on its way. */
+.route-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 100;
+  height: 3px;
+  background: var(--color-primary);
+  transform-origin: left;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+}
+.route-bar[data-phase="running"] {
+  opacity: 1;
+  transform: scaleX(0.6);
+}
+.route-bar[data-phase="done"] {
+  opacity: 0;
+  transform: scaleX(1);
+  transition:
+    transform 180ms ease-out,
+    opacity 300ms ease-out 120ms;
+}
+
+/* Skeleton bones: a soft light sweep. */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .route-bar[data-phase="running"] {
+    animation: route-run 10s cubic-bezier(0.08, 0.6, 0.2, 1) forwards;
+  }
+  @keyframes route-run {
+    from {
+      transform: scaleX(0.04);
+    }
+    to {
+      transform: scaleX(0.92);
+    }
+  }
+
+  .shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+  @keyframes shimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  /* Dialogs and their dimmed backdrop. */
+  dialog[open] {
+    animation: dialog-in 170ms var(--ease-out);
+  }
+  dialog[open]::backdrop {
+    animation: fade-in 170ms ease-out;
+  }
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.97);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Dropdown menus. */
+  .menu-pop {
+    transform-origin: top right;
+    animation: menu-in 130ms var(--ease-out);
+  }
+  .menu-pop-left {
+    transform-origin: top left;
+  }
+  .menu-pop-up {
+    transform-origin: bottom left;
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(-4px);
+    }
+  }
+
+  /* Each new page fades in and rises a few pixels. */
+  main {
+    animation: page-in 180ms var(--ease-out) backwards;
+  }
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  /* The first rows of a list arrive one after another. */
+  .stagger > * {
+    animation: rise 260ms var(--ease-out) backwards;
+  }
+  .stagger > :nth-child(2) { animation-delay: 30ms; }
+  .stagger > :nth-child(3) { animation-delay: 60ms; }
+  .stagger > :nth-child(4) { animation-delay: 90ms; }
+  .stagger > :nth-child(5) { animation-delay: 120ms; }
+  .stagger > :nth-child(6) { animation-delay: 150ms; }
+  .stagger > :nth-child(7) { animation-delay: 180ms; }
+  .stagger > :nth-child(8) { animation-delay: 210ms; }
+  .stagger > :nth-child(n + 9) { animation-delay: 240ms; }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* A section that has just been opened. */
+  .expand-in {
+    animation: expand-in 190ms var(--ease-out);
+  }
+  @keyframes expand-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+
+  /* "Saved" tick next to a result: fades in, holds, fades out. Opacity only,
+     no movement, so the text stays sharp. It ends invisible. */
+  .saved-flash {
+    animation: saved-flash 1.9s linear forwards;
+  }
+  @keyframes saved-flash {
+    0% {
+      opacity: 0;
+    }
+    8%,
+    78% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  /* Progress bars draw themselves in from the left. */
+  .bar-reveal {
+    animation: bar-reveal 650ms var(--ease-out) backwards;
+  }
+  @keyframes bar-reveal {
+    from {
+      clip-path: inset(0 100% 0 0 round 9999px);
+    }
+    to {
+      clip-path: inset(0 0 0 0 round 9999px);
+    }
+  }
+
+  /* A friendly icon that floats a little. */
+  .float {
+    animation: float 3.2s ease-in-out infinite;
+  }
+  @keyframes float {
+    50% {
+      transform: translateY(-5px);
+    }
+  }
+}
+
+/* Cards that are links lift slightly under the pointer (mouse only). */
+.lift {
+  transition:
+    transform 160ms var(--ease-out),
+    box-shadow 160ms var(--ease-out),
+    border-color 160ms;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.22);
+  }
+}
+.saved-flash {
+  opacity: 0;
+}

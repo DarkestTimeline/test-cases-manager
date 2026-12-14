@@ -113,13 +113,13 @@ export default async function ProjectsPage({ searchParams }) {
           {isAdmin && <Button href="/projects/new">+ New Project</Button>}
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {projects.map((project) => {
             const lastRun = lastRunInfo(project.test_runs?.[0]);
             return (
               <li
                 key={project.id}
-                className="group relative flex flex-col rounded-xl border bg-white p-5 shadow-sm transition hover:border-primary hover:shadow-md"
+                className="group relative flex flex-col rounded-xl border bg-white p-5 shadow-sm lift hover:border-primary"
               >
                 <div className="mb-4 flex items-start gap-3">
                   <span

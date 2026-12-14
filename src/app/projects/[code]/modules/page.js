@@ -1,4 +1,6 @@
 import { buildListHref } from "@/lib/listHref";
+import EmptyState from "@/components/EmptyState";
+import { ModulesIcon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/server";
 import { readSearchParams } from "@/lib/params";
 import Link from "next/link";
@@ -106,19 +108,24 @@ export default async function ModulesList({ params, searchParams }) {
       </form>
 
       {modules.length === 0 ? (
-        <p className="text-slate-500">
-          {search
+        <EmptyState
+          icon={ModulesIcon}
+          title={
+            search
             ? "No modules match your search."
             : showingArchived
               ? "No archived modules."
-              : "No modules yet."}
-        </p>
+              : "No modules yet."
+          }
+        >
+          {!search && !showingArchived && "Modules group related test cases, such as everything about checkout."}
+        </EmptyState>
       ) : (
         <>
-          <ul className="space-y-3">
+          <ul className="stagger space-y-3">
             {modules.map((mod) => (
               <li key={mod.id}>
-              <Card className="flex justify-between items-start gap-3">
+              <Card interactive className="flex justify-between items-start gap-3">
                 <Link href={`${base}/modules/${mod.id}`} className="flex-1">
                   <span className="font-semibold">
                     {mod.seq_number && (

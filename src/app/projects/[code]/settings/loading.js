@@ -2,7 +2,7 @@ import { Bone } from "@/components/Skeleton";
 
 export default function Loading() {
   return (
-    <div aria-busy="true" className="space-y-4 motion-safe:animate-pulse">
+    <div aria-busy="true" className="space-y-4">
       <span className="sr-only">Loading…</span>
       <Bone className="h-7 w-56" />
       <div className="space-y-2">

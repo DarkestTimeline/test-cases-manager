@@ -324,7 +324,8 @@ export default function ImportTestCases({
               </tbody>
             </table>
           </div>
-          <Button onClick={handleImport} disabled={hasErrors || isImporting}>
+          <Button onClick={handleImport} disabled={hasErrors}
+          loading={isImporting}>
             {hasErrors
               ? `Fix ${errorCount} row${errorCount !== 1 ? "s" : ""} to continue`
               : isImporting

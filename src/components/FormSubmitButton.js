@@ -11,7 +11,7 @@ export default function FormSubmitButton({
   const { pending } = useFormStatus();
 
   return (
-    <Button type="submit" disabled={pending} {...rest}>
+    <Button type="submit" loading={pending} {...rest}>
       {pending ? pendingLabel : children}
     </Button>
   );

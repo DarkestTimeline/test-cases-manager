@@ -180,7 +180,7 @@ export default async function ReportsPage({ params: routeParams, searchParams })
       <Suspense
         key={`data|${filterKey}`}
         fallback={
-          <div aria-busy="true" className="motion-safe:animate-pulse">
+          <div aria-busy="true">
             <span className="sr-only">Loading reports…</span>
             <ReportsDataSkeleton />
           </div>

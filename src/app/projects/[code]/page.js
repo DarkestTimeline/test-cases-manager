@@ -18,7 +18,7 @@ function RunRow({ run, base, showOutcome }) {
   return (
     <li>
       <Link href={`${base}/runs/${run.id}`} className="block">
-        <Card className="flex items-center justify-between gap-3 hover:border-primary transition-colors">
+        <Card interactive className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <span className="font-medium">
               {run.suites.seq_number && (
@@ -176,7 +176,7 @@ export default async function ProjectOverview({ params }) {
       {inProgressRuns.length > 0 && (
         <div className="mb-10">
           <h2 className="mb-3">Ongoing Runs</h2>
-          <ul className="space-y-2">
+          <ul className="stagger space-y-2">
             {inProgressRuns.map((run) => (
               <RunRow key={run.id} run={run} base={base} />
             ))}
@@ -246,7 +246,7 @@ export default async function ProjectOverview({ params }) {
               : "No runs yet — start one to get going."}
           </p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="stagger space-y-2">
             {recentRuns.map((run) => (
               <RunRow key={run.id} run={run} base={base} showOutcome />
             ))}

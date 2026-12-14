@@ -1,4 +1,6 @@
 import { buildListHref } from "@/lib/listHref";
+import EmptyState from "@/components/EmptyState";
+import { StepBlocksIcon } from "@/components/icons";
 import { createClient } from "@/lib/supabase/server";
 import { readSearchParams } from "@/lib/params";
 import Link from "next/link";
@@ -118,16 +120,21 @@ export default async function StepBlocksList({ params, searchParams }) {
       </form>
 
       {blocks.length === 0 ? (
-        <p className="text-slate-500">
-          {search
+        <EmptyState
+          icon={StepBlocksIcon}
+          title={
+            search
             ? "No step blocks match your search."
             : showingArchived
               ? "No archived step blocks."
-              : "No step blocks yet."}
-        </p>
+              : "No step blocks yet."
+          }
+        >
+          {!search && !showingArchived && "A step block is a set of steps you write once and reuse in many test cases."}
+        </EmptyState>
       ) : (
         <>
-          <ul className="space-y-3">
+          <ul className="stagger space-y-3">
             {blocks.map((block) => {
               const steps = normalizeSteps(cleanSteps(block.steps));
               const firstStep = steps[0]
@@ -135,7 +142,7 @@ export default async function StepBlocksList({ params, searchParams }) {
                 : "";
               return (
                 <li key={block.id}>
-                <Card className="flex justify-between items-start gap-3">
+                <Card interactive className="flex justify-between items-start gap-3">
                   <Link
                     href={`${base}/step-blocks/${block.id}`}
                     className="min-w-0 flex-1"

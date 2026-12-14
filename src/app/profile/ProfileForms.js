@@ -44,7 +44,7 @@ export default function ProfileForms({ displayName }) {
             className="w-full border rounded p-2"
           />
         </Field>
-        <Button type="submit" size="sm" disabled={isNamePending}>
+        <Button type="submit" size="sm" loading={isNamePending}>
           {isNamePending ? "Saving..." : "Save Name"}
         </Button>
       </form>
@@ -92,7 +92,7 @@ export default function ProfileForms({ displayName }) {
             className="w-full border rounded p-2"
           />
         </Field>
-        <Button type="submit" size="sm" disabled={isPasswordPending}>
+        <Button type="submit" size="sm" loading={isPasswordPending}>
           {isPasswordPending ? "Updating..." : "Update Password"}
         </Button>
       </form>

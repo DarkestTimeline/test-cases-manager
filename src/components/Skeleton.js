@@ -5,14 +5,16 @@ import { PAGE } from "@/lib/pageWidths";
 const RADIUS = { default: "rounded", lg: "rounded-lg", full: "rounded-full" };
 
 export function Bone({ className = "", radius = "default" }) {
-  return <div className={`bg-slate-200 ${RADIUS[radius]} ${className}`} />;
+  return (
+    <div className={`shimmer bg-slate-200 ${RADIUS[radius]} ${className}`} />
+  );
 }
 
 export function SkeletonPage({ width = "wide", children }) {
   return (
     <main
       aria-busy="true"
-      className={`${PAGE[width]} motion-safe:animate-pulse`}
+      className={PAGE[width]}
     >
       <span className="sr-only">Loading…</span>
       {children}

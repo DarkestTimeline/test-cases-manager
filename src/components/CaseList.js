@@ -24,7 +24,6 @@ import ConfirmButton from "./ConfirmButton";
 import SearchInput from "./SearchInput";
 import SegmentedButtons from "./SegmentedButtons";
 import {
-  ChevronDownIcon,
   ChevronRightIcon,
   CloseIcon,
 } from "./icons";
@@ -397,11 +396,12 @@ export default function CaseList({
                       onClick={() => toggleGroup(group.key)}
                       className="flex items-center gap-1.5 font-semibold"
                     >
-                      {isOpen ? (
-                        <ChevronDownIcon size={16} />
-                      ) : (
-                        <ChevronRightIcon size={16} />
-                      )}
+                      <ChevronRightIcon
+                        size={16}
+                        className={`transition-transform duration-200 ${
+                          isOpen ? "rotate-90" : ""
+                        }`}
+                      />
                       {group.label}
                     </button>
                     <span className="text-xs text-slate-500">
@@ -413,7 +413,7 @@ export default function CaseList({
                       items={ids}
                       strategy={verticalListSortingStrategy}
                     >
-                      <ul className="divide-y">{group.items.map(renderRow)}</ul>
+                      <ul className="expand-in divide-y">{group.items.map(renderRow)}</ul>
                     </SortableContext>
                   )}
                 </section>
