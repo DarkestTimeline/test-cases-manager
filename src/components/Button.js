@@ -11,6 +11,8 @@ const VARIANT_STYLES = {
   ghost: "text-primary hover:underline",
   ghostDanger: "text-danger hover:underline",
   icon: "text-slate-400 hover:text-slate-900",
+  iconDanger: "text-slate-400 hover:text-danger",
+  dangerIcon: "text-danger hover:bg-danger/10 rounded-md",
   dangerOutline:
     "border border-danger text-danger bg-white hover:bg-danger hover:text-white",
 };
@@ -30,7 +32,11 @@ export default function Button({
   ...rest
 }) {
   const isGhost =
-    variant === "ghost" || variant === "ghostDanger" || variant === "icon";
+    variant === "ghost" ||
+    variant === "ghostDanger" ||
+    variant === "icon" ||
+    variant === "iconDanger" ||
+    variant === "dangerIcon";
   const shape = isGhost
     ? "inline-flex items-center font-medium"
     : "inline-flex items-center justify-center rounded font-medium";

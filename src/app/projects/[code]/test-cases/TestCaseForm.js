@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Field, { RequiredNote } from "@/components/Field";
-import FormSubmitButton from "@/components/FormSubmitButton";
+import FormActions from "@/components/FormActions";
 import RichTextEditor from "@/components/RichTextEditor";
 import StepsEditor from "@/components/StepsEditor";
 import ModulePicker from "@/components/ModulePicker";
@@ -19,6 +19,7 @@ export default function TestCaseForm({
   testCaseId,
   blocks,
   submitLabel,
+  cancelHref,
   pendingLabel,
 }) {
   const [state, formAction] = useActionState(action, initialState);
@@ -118,9 +119,11 @@ export default function TestCaseForm({
         />
       </div>
 
-      <FormSubmitButton pendingLabel={pendingLabel}>
-        {submitLabel}
-      </FormSubmitButton>
+      <FormActions
+        submitLabel={submitLabel}
+        pendingLabel={pendingLabel}
+        cancelHref={cancelHref}
+      />
     </form>
   );
 }

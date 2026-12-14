@@ -81,9 +81,9 @@ export default async function ModuleDetail({ params }) {
     .map((tc) => ({ ...tc, modules: moduleIndex[tc.id] ?? [] }));
 
   return (
-    <main className={PAGE.standard}>
+    <main className={PAGE.wide}>
       <BackLink href={`/projects/${project.code}/modules`} label="Modules" />
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         <Badge
           className={
             mod.archived_at
@@ -124,7 +124,7 @@ export default async function ModuleDetail({ params }) {
         className="space-y-3 mb-8 border-b pb-6"
       />
 
-      <div className="mb-2 flex items-center justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <h2>Test Cases in this Module</h2>
         <AddTestCasesDialog
           action={addTestCasesToModule}

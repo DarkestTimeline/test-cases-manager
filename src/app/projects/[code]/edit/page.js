@@ -23,7 +23,7 @@ export default async function EditProject({ params }) {
   if (!project) notFound();
 
   return (
-    <main className={PAGE.standard}>
+    <main className={PAGE.wide}>
       <BackLink href="/projects" label="Projects" />
       <h1 className="mb-6">Edit Project</h1>
       <ProjectForm
@@ -36,6 +36,7 @@ export default async function EditProject({ params }) {
           description: project.description ?? "",
         }}
         submitLabel="Save Changes"
+        cancelHref={"/projects"}
         pendingLabel="Saving..."
       />
     </main>

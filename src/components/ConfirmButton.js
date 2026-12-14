@@ -9,6 +9,8 @@ export default function ConfirmButton({
   message,
   variant = "ghostDanger",
   confirmVariant = "danger",
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
   ...rest
 }) {
   const [formEl, setFormEl] = useState(null);
@@ -39,7 +41,7 @@ export default function ConfirmButton({
               size="md"
               onClick={() => setFormEl(null)}
             >
-              Cancel
+              {cancelLabel}
             </Button>
             <Button
               type="button"
@@ -47,7 +49,7 @@ export default function ConfirmButton({
               size="md"
               onClick={handleConfirm}
             >
-              Confirm
+              {confirmLabel}
             </Button>
           </div>
         </Modal>

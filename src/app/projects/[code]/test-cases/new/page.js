@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createTestCase } from "../actions";
 import TestCaseForm from "../TestCaseForm";
+import BackLink from "@/components/BackLink";
 import { PAGE } from "@/lib/pageWidths";
 import { DEFAULT_PRIORITY } from "@/lib/testCaseValidation";
 import { getProject } from "@/lib/project";
@@ -20,6 +21,10 @@ export default async function NewTestCase({ params }) {
 
   return (
     <main className={PAGE.wide}>
+      <BackLink
+        href={`/projects/${project.code}/test-cases`}
+        label="Test Cases"
+      />
       <h1 className="mb-6">New Test Case</h1>
       <TestCaseForm
         action={createTestCase}
@@ -34,6 +39,7 @@ export default async function NewTestCase({ params }) {
           moduleIds: [],
         }}
         submitLabel="Create Test Case"
+        cancelHref={`/projects/${project.code}/test-cases`}
         pendingLabel="Creating..."
       />
     </main>

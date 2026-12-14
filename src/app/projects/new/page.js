@@ -13,13 +13,14 @@ export default async function NewProject() {
   if ((await getCurrentRole(supabase)) !== "admin") redirect("/projects");
 
   return (
-    <main className={PAGE.standard}>
+    <main className={PAGE.wide}>
       <BackLink href="/projects" label="Projects" />
       <h1 className="mb-6">New Project</h1>
       <ProjectForm
         action={createProject}
         initialValues={{ code: "", name: "", description: "" }}
         submitLabel="Create Project"
+        cancelHref={"/projects"}
         pendingLabel="Creating..."
       />
     </main>

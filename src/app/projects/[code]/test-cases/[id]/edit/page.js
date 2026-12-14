@@ -90,6 +90,7 @@ export default async function EditTestCase({ params, searchParams }) {
           moduleIds: (links || []).map((l) => l.module_id),
         }}
         submitLabel="Save Changes"
+        cancelHref={`/projects/${project.code}/test-cases`}
         pendingLabel="Saving..."
       />
     </main>

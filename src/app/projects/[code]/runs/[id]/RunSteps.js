@@ -25,7 +25,7 @@ export function ResultButtons({ status, onPick, label }) {
           size="sm"
           aria-pressed={status === button.status}
           className={
-            status === button.status ? `ring-2 ring-offset-1 ${button.ring}` : ""
+            status === button.status ? `ring-2 ring-offset-1 dark:ring-offset-[#020617] ${button.ring}` : ""
           }
         >
           {button.label}

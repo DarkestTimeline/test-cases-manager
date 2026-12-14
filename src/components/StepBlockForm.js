@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Field, { RequiredNote } from "@/components/Field";
-import FormSubmitButton from "@/components/FormSubmitButton";
+import FormActions from "@/components/FormActions";
 import StepsEditor from "@/components/StepsEditor";
 
 const initialState = {
@@ -19,6 +19,7 @@ export default function StepBlockForm({
   initialValues,
   hiddenFields = {},
   submitLabel,
+  cancelHref,
   pendingLabel,
 }) {
   const [state, formAction] = useActionState(action, initialState);
@@ -84,9 +85,11 @@ export default function StepBlockForm({
           {state.success}
         </p>
       )}
-      <FormSubmitButton pendingLabel={pendingLabel}>
-        {submitLabel}
-      </FormSubmitButton>
+      <FormActions
+        submitLabel={submitLabel}
+        pendingLabel={pendingLabel}
+        cancelHref={cancelHref}
+      />
     </form>
   );
 }

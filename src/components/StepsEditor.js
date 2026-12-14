@@ -107,7 +107,11 @@ function StepMenu({ label, items }) {
               key={item.label}
               type="button"
               role="menuitem"
-              className={MENU_ITEM}
+              className={
+                item.danger
+                  ? MENU_ITEM.replace("text-slate-700", "text-danger")
+                  : MENU_ITEM
+              }
               disabled={item.disabled}
               onClick={() => {
                 setIsOpen(false);
@@ -415,8 +419,23 @@ export default function StepsEditor({
     });
   }
 
+  // Reordering without dragging: touch screens have no drag handle.
+  function move(index, by) {
+    setRows((prev) => {
+      const to = index + by;
+      if (to < 0 || to >= prev.length) return prev;
+      return arrayMove(prev, index, to);
+    });
+  }
+
   function menuItemsFor(row, index) {
     const items = [
+      { label: "Move up", disabled: index === 0, onClick: () => move(index, -1) },
+      {
+        label: "Move down",
+        disabled: index === rows.length - 1,
+        onClick: () => move(index, 1),
+      },
       { label: "Insert step above", disabled: !canAdd, onClick: () => insertAt(index) },
       { label: "Insert step below", disabled: !canAdd, onClick: () => insertAt(index + 1) },
     ];
@@ -430,7 +449,11 @@ export default function StepsEditor({
       if (blockMap[row.block_id]) {
         items.push({ label: "Convert to steps", onClick: () => convertToSteps(index) });
       }
-      items.push({ label: "Remove block", onClick: () => remove(index) });
+      items.push({
+        label: "Remove block",
+        danger: true,
+        onClick: () => remove(index),
+      });
     } else {
       if (allowBlocks && !isStepEmpty(row)) {
         items.push({
@@ -440,7 +463,7 @@ export default function StepsEditor({
       }
       items.push(
         { label: "Duplicate", disabled: !canAdd, onClick: () => duplicate(index) },
-        { label: "Delete", onClick: () => remove(index) },
+        { label: "Delete", danger: true, onClick: () => remove(index) },
       );
     }
     return items;

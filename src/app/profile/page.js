@@ -44,21 +44,21 @@ export default async function ProfilePage() {
             </Badge>
           </div>
           <dl className="text-sm space-y-1">
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-4">
               <dt className="text-slate-500">Name</dt>
               <dd className="text-slate-700">{profile.display_name}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-4">
               <dt className="text-slate-500">Email</dt>
-              <dd className="text-slate-700">{user.email}</dd>
+              <dd className="break-all text-right text-slate-700">{user.email}</dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-4">
               <dt className="text-slate-500">Member Since</dt>
               <dd className="text-slate-700">
                 <LocalTime value={profile.created_at} format="date" />
               </dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-4">
               <dt className="text-slate-500">Runs Started</dt>
               <dd className="text-slate-700">{runsStarted || 0}</dd>
             </div>

@@ -173,7 +173,7 @@ export default function AppSidebar({
     <div className="flex flex-1 flex-col md:flex-row">
       {/* Mobile top bar */}
       {/* The menu button is on the left because the drawer slides in from the left. */}
-      <div className="flex h-14 shrink-0 items-center gap-2 bg-sidebar px-2 text-white md:hidden">
+      <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 bg-sidebar px-2 text-white md:hidden">
         <button
           type="button"
           onClick={() => setIsDrawerOpen(true)}
@@ -200,8 +200,8 @@ export default function AppSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r border-sidebar-line bg-sidebar text-sidebar-text transition-[transform,width] duration-200 md:sticky md:top-0 md:z-20 md:h-screen md:max-w-none md:shrink-0 md:translate-x-0 ${
-          isDrawerOpen ? "translate-x-0" : "-translate-x-full"
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r border-sidebar-line bg-sidebar text-sidebar-text transition-[transform,width,visibility] duration-200 md:sticky md:top-0 md:z-20 md:h-screen md:max-w-none md:shrink-0 md:translate-x-0 ${
+          isDrawerOpen ? "translate-x-0" : "-translate-x-full max-md:invisible"
         } ${collapsed ? "md:w-16" : "md:w-64"}`}
       >
         {/* Brand */}
@@ -263,7 +263,7 @@ export default function AppSidebar({
 
               {menu === "switcher" && (
                 <div
-                  className={`absolute left-0 right-0 top-full z-50 mt-1 rounded-lg border bg-white py-1 text-slate-700 shadow-lg ${
+                  className={`absolute left-0 right-0 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-lg border bg-white py-1 text-slate-700 shadow-lg ${
                     collapsed
                       ? "md:left-full md:right-auto md:top-0 md:ml-2 md:mt-0 md:w-64"
                       : ""

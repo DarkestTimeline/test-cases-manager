@@ -25,6 +25,7 @@ export default async function NewStepBlock({ params }) {
         hiddenFields={{ projectCode: project.code }}
         initialValues={{ title: "", steps: [] }}
         submitLabel="Create Step Block"
+        cancelHref={`/projects/${project.code}/step-blocks`}
         pendingLabel="Creating..."
       />
     </main>

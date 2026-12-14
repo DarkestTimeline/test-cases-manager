@@ -65,9 +65,9 @@ function RunActions({ run, pendingCount, totalCount }) {
                 message="Mark this run as Pass and complete it?"
                 variant="success"
                 confirmVariant="success"
+                confirmLabel="Complete as Pass"
                 className="w-full"
               >
-                {" "}
                 ✓ Pass
               </ConfirmButton>
             </ActionForm>
@@ -77,6 +77,7 @@ function RunActions({ run, pendingCount, totalCount }) {
               <ConfirmButton
                 message="Mark this run as Fail and complete it?"
                 variant="danger"
+                confirmLabel="Complete as Fail"
                 className="w-full"
               >
                 ✕ Fail
@@ -91,6 +92,8 @@ function RunActions({ run, pendingCount, totalCount }) {
           <ConfirmButton
             message="Cancel this run? This cannot be undone."
             variant="dangerOutline"
+            confirmLabel="Cancel run"
+            cancelLabel="Keep run"
             className="w-full"
           >
             Cancel This Run
@@ -270,15 +273,6 @@ export default async function RunDetail({ params }) {
             </dl>
           </Card>
 
-          {isActive && !canManage && (
-            <Card>
-              <p className="text-sm text-slate-500">
-                Only {run.tester_name} or an admin can change this run. You are
-                viewing it read-only.
-              </p>
-            </Card>
-          )}
-
           <DevicesPanel
             devices={run.devices}
             editor={
@@ -309,6 +303,15 @@ export default async function RunDetail({ params }) {
                 Fill in the [bracketed] parts after pasting.
               </p>
               <CopyResultsButton plainText={resultsText} html={resultsHtml} />
+            </Card>
+          )}
+
+          {isActive && !canManage && (
+            <Card>
+              <p className="text-sm text-slate-500">
+                Only {run.tester_name} or an admin can change this run. You are
+                viewing it read-only.
+              </p>
             </Card>
           )}
 

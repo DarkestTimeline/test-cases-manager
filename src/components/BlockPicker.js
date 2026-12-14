@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import SearchInput from "@/components/SearchInput";
 import Modal from "@/components/Modal";
 import Button from "@/components/Button";
 import { formatId } from "@/lib/displayId";
@@ -47,8 +48,7 @@ export default function BlockPicker({ blocks, onPick, onCreateNew, onClose }) {
         </p>
       ) : (
         <>
-          <input
-            type="text"
+          <SearchInput
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -57,10 +57,15 @@ export default function BlockPicker({ blocks, onPick, onCreateNew, onClose }) {
                 e.preventDefault();
                 if (shown.length === 1) onPick(shown[0].block);
               }
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                e.stopPropagation();
+                setQuery("");
+              }
             }}
             placeholder="Search by title, steps or code..."
-            aria-label="Search step blocks"
-            className="mb-3 w-full rounded border p-2 text-sm"
+            ariaLabel="Search step blocks"
+            className="mb-3"
           />
           {shown.length === 0 ? (
             <p className="text-sm text-slate-500">No step blocks match your search.</p>
@@ -101,13 +106,9 @@ export default function BlockPicker({ blocks, onPick, onCreateNew, onClose }) {
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
-        >
+        <Button type="button" variant="secondary" size="sm" onClick={onClose}>
           Cancel
-        </button>
+        </Button>
       </div>
     </Modal>,
     document.body,

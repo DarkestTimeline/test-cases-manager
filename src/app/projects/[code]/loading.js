@@ -29,7 +29,10 @@ export default function Loading() {
         ))}
       </div>
 
-      <Bone className="mb-3 h-7 w-40" />
+      <div className="mb-3 flex items-center justify-between">
+        <Bone className="h-7 w-40" />
+        <Bone className="h-5 w-16" />
+      </div>
       <ul className="space-y-3">
         {Array.from({ length: 3 }).map((_, i) => (
           <li key={i}>

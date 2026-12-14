@@ -16,7 +16,7 @@ import { getProject } from "@/lib/project";
 
 const WEEK_OPTIONS = [4, 8, 12, 26, 52];
 const SECTION_LABEL =
-  "text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2";
+  "text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2";
 const SELECT_CLASS =
   "border rounded p-2 text-sm h-9 w-full sm:w-auto focus:outline-none focus:ring-2 focus:ring-primary";
 
@@ -97,7 +97,7 @@ export default async function ReportsPage({ params: routeParams, searchParams })
                   active: !isCustomRange && weeksToShow === w,
                 }))}
               />
-              <span className="hidden sm:inline text-sm text-slate-400">
+              <span className="hidden sm:inline text-sm text-slate-500">
                 or
               </span>
               <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -159,7 +159,7 @@ export default async function ReportsPage({ params: routeParams, searchParams })
           {suiteNote}
           {testerNote}.
         </p>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           The date range applies to the pass rate, charts and breakdowns. Suite
           and tester apply to everything based on runs. Never Run and Coverage
           Gaps are about test cases, so they ignore every filter.
@@ -170,7 +170,7 @@ export default async function ReportsPage({ params: routeParams, searchParams })
           </p>
         )}
         {isCustomRange && !rangeIsBackwards && (
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             Weekly bars at the edges of a custom range can cover only part of a
             week.
           </p>

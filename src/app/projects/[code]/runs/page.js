@@ -293,8 +293,8 @@ export default async function RunsDashboard({ params, searchParams }) {
                     <li key={run.id}>
                       <Link href={`${base}/runs/${run.id}`} className="block">
                         <Card className="hover:border-primary transition-colors">
-                          <div className="flex justify-between items-start">
-                            <div>
+                          <div className="flex justify-between items-start gap-3">
+                            <div className="min-w-0">
                               <span className="font-semibold">
                                 {run.suites.seq_number && (
                                   <span className="text-slate-400 font-normal mr-2">

@@ -170,11 +170,15 @@ export default function ImportTestCases({
         />
       </div>
 
-      {error && <p className="text-danger text-sm mb-4">{error}</p>}
+      {error && (
+        <p role="alert" className="text-danger text-sm mb-4">
+          {error}
+        </p>
+      )}
 
       {importResult && (
         <div className="mb-4 space-y-1">
-          <p className="text-success text-sm font-medium">
+          <p role="status" className="text-success text-sm font-medium">
             Imported {importResult.importedCount} test case
             {importResult.importedCount !== 1 ? "s" : ""}.
           </p>
@@ -216,9 +220,9 @@ export default function ImportTestCases({
               </Badge>
             )}
           </p>
-          <div className="overflow-x-auto border rounded mb-4">
+          <div className="max-h-[60vh] overflow-auto border rounded mb-4">
             <table className="w-full text-sm">
-              <thead className="bg-slate-100">
+              <thead className="sticky top-0 bg-slate-100">
                 <tr>
                   <th className="text-left p-2">Title</th>
                   <th className="text-left p-2">Preconditions</th>

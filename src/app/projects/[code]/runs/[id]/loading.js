@@ -5,7 +5,7 @@ import { Bone, SkeletonPage } from "@/components/Skeleton";
 export default function Loading() {
   return (
     <SkeletonPage width="full">
-      <Bone className="h-6 w-16" />
+      <Bone className="mb-4 h-6 w-32" />
 
       <div className="mt-4 grid gap-8 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
         <aside className="space-y-4">
@@ -74,7 +74,8 @@ export default function Loading() {
               <ul className="space-y-3">
                 {Array.from({ length: 2 }).map((_, i) => (
                   <li key={i}>
-                    <Card className="space-y-3">
+                    {/* a pending case: a plain bordered box, like the real one */}
+                    <div className="space-y-3 rounded-lg border p-4">
                       <div className="flex justify-between gap-3">
                         <Bone className="h-6 w-1/2" />
                         <Bone className="h-6 w-16" radius="full" />
@@ -87,7 +88,7 @@ export default function Loading() {
                         <Bone className="h-9 w-20" />
                         <Bone className="h-9 w-20" />
                       </div>
-                    </Card>
+                    </div>
                   </li>
                 ))}
               </ul>

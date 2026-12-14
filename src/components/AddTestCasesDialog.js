@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import Badge from "./Badge";
 import Button from "./Button";
 import Modal from "./Modal";
@@ -94,13 +95,18 @@ function DialogBody({
   casePrefix,
   grouped,
   onClose,
+  // Collect mode (the create screens): no server action. The chosen ids are
+  // handed to onConfirm and the parent keeps them until it is submitted.
+  onConfirm = null,
+  initialSelected = [],
 }) {
+  const collect = typeof onConfirm === "function";
   const [search, setSearch] = useState("");
   const [priority, setPriority] = useState("");
   const [onlyUnassigned, setOnlyUnassigned] = useState(false);
   // The selection lives here, not in the checkboxes, so searching, filtering
   // or collapsing a group can never lose it.
-  const [selected, setSelected] = useState(() => new Set());
+  const [selected, setSelected] = useState(() => new Set(initialSelected));
   const [openGroups, setOpenGroups] = useState(() => new Set());
 
   // The action reports problems as { error }; success closes the dialog.
@@ -117,6 +123,13 @@ function DialogBody({
   // while the selection (and the counter) still has them.
   function handleSubmit(event) {
     event.preventDefault();
+    if (collect) {
+      // Stop here: this dialog sits inside a page that has its own form.
+      event.stopPropagation();
+      onConfirm([...selected]);
+      onClose();
+      return;
+    }
     const formData = new FormData(event.currentTarget);
     startTransition(() => formAction(formData));
   }
@@ -174,10 +187,11 @@ function DialogBody({
       className="flex flex-col"
       style={{ maxHeight: "80vh" }}
     >
-      <input type="hidden" name={parentField} value={parentId} />
-      {[...selected].map((id) => (
-        <input key={id} type="hidden" name="testCaseIds" value={id} />
-      ))}
+      {!collect && <input type="hidden" name={parentField} value={parentId} />}
+      {!collect &&
+        [...selected].map((id) => (
+          <input key={id} type="hidden" name="testCaseIds" value={id} />
+        ))}
 
       <div style={{ paddingRight: 32 }}>
         <h2 className="text-lg font-semibold">Add test cases</h2>
@@ -191,6 +205,13 @@ function DialogBody({
         // Enter must not submit the form while searching.
         onKeyDown={(e) => {
           if (e.key === "Enter") e.preventDefault();
+          // Escape clears a search first; it closes the dialog only when the
+          // box is already empty.
+          if (e.key === "Escape" && search) {
+            e.preventDefault();
+            e.stopPropagation();
+            setSearch("");
+          }
         }}
         placeholder={`Search by title or ID, e.g. ${casePrefix}-12`}
         ariaLabel="Search test cases"
@@ -229,7 +250,9 @@ function DialogBody({
           <span>
             {isFiltering
               ? `${filtered.length} of ${cases.length} test cases match`
-              : `${cases.length} test cases not in this ${parentLabel}`}
+              : collect
+                ? `${cases.length} test cases available`
+                : `${cases.length} test cases not in this ${parentLabel}`}
           </span>
           <span className="flex items-center gap-3">
             <Button
@@ -315,10 +338,17 @@ function DialogBody({
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={selected.size === 0 || isPending}>
+          <Button
+            type="submit"
+            disabled={(!collect && selected.size === 0) || isPending}
+          >
             {isPending
               ? "Adding..."
-              : `Add ${selected.size} test case${selected.size === 1 ? "" : "s"}`}
+              : collect
+                ? selected.size === 0
+                  ? "Done"
+                  : `Use ${selected.size} test case${selected.size === 1 ? "" : "s"}`
+                : `Add ${selected.size} test case${selected.size === 1 ? "" : "s"}`}
           </Button>
         </div>
       </div>
@@ -328,7 +358,7 @@ function DialogBody({
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="absolute right-4 top-4 rounded p-1 text-slate-500 hover:bg-slate-100"
+        className="absolute right-3 top-3 rounded p-2 text-slate-500 hover:bg-slate-100"
       >
         <CloseIcon size={18} />
       </button>
@@ -388,5 +418,37 @@ export default function AddTestCasesDialog({
         </Modal>
       )}
     </>
+  );
+}
+
+// The same picker for the "new module" and "new suite" screens. It is drawn
+// into document.body, outside the page's own form, so it can never submit it.
+export function CasePickerDialog({
+  cases,
+  casePrefix,
+  grouped = false,
+  parentName,
+  parentLabel,
+  initialSelected,
+  onConfirm,
+  onClose,
+}) {
+  return createPortal(
+    <Modal label="Add test cases" size="lg" onClose={onClose}>
+      <DialogBody
+        action={null}
+        parentField=""
+        parentId=""
+        parentName={parentName}
+        parentLabel={parentLabel}
+        cases={cases}
+        casePrefix={casePrefix}
+        grouped={grouped}
+        initialSelected={initialSelected}
+        onConfirm={onConfirm}
+        onClose={onClose}
+      />
+    </Modal>,
+    document.body,
   );
 }

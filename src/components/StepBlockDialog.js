@@ -190,7 +190,7 @@ export default function StepBlockDialog({
                           </>
                         ) : (
                           preview || (
-                            <span className="italic text-slate-400">
+                            <span className="italic text-slate-500">
                               Empty step
                             </span>
                           )
@@ -221,7 +221,16 @@ export default function StepBlockDialog({
         </p>
       )}
 
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+        {!canCreate && !pending && (
+          <p className="mr-auto text-xs text-slate-500">
+            {title.trim() === ""
+              ? "Add a title to continue."
+              : !hasContent
+                ? "Add at least one step to continue."
+                : "Choose steps that sit next to each other."}
+          </p>
+        )}
         <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Button from "@/components/Button";
 import Card from "@/components/Card";
 import { PAGE } from "@/lib/pageWidths";
 
@@ -17,22 +17,15 @@ export default function Error({ error, reset }) {
           Anything you had saved is safe.
         </p>
         {error?.digest && (
-          <p className="mb-4 text-xs text-slate-400">Reference: {error.digest}</p>
+          <p className="mb-4 text-xs text-slate-500">Reference: {error.digest}</p>
         )}
         <div className="mt-5 flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={reset}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
-          >
+          <Button type="button" onClick={reset}>
             Try again
-          </button>
-          <Link
-            href="/projects"
-            className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200"
-          >
+          </Button>
+          <Button href="/projects" variant="secondary">
             Back to projects
-          </Link>
+          </Button>
         </div>
       </Card>
     </main>

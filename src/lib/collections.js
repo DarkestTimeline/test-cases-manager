@@ -60,6 +60,13 @@ async function discardClone(supabase, cfg, id) {
 
 export async function createItem(cfg, prevState, formData) {
   const values = readNameForm(formData);
+  // Test cases picked on the create screen (optional).
+  const testCaseIds = [...new Set(formData.getAll("testCaseIds"))];
+  if (!testCaseIds.every((value) => parseIdParam(value))) {
+    return formFailure(prevState, values, {
+      error: "That selection could not be saved. Pick the test cases again.",
+    });
+  }
   const fieldErrors = validateNameForm(values, cfg.Noun);
   if (Object.keys(fieldErrors).length > 0) {
     return formFailure(prevState, values, {
@@ -76,6 +83,23 @@ export async function createItem(cfg, prevState, formData) {
     });
   }
 
+  // Every picked test case must still exist, active, in this project.
+  for (let i = 0; i < testCaseIds.length; i += 100) {
+    const chunk = testCaseIds.slice(i, i + 100);
+    const { data: found, error: findError } = await supabase
+      .from("test_cases")
+      .select("id")
+      .eq("project_id", project.id)
+      .is("archived_at", null)
+      .in("id", chunk);
+    if (findError || (found ?? []).length !== chunk.length) {
+      return formFailure(prevState, values, {
+        error:
+          "Some of the chosen test cases no longer exist. Pick the test cases again.",
+      });
+    }
+  }
+
   const { data: created, error } = await supabase
     .from(cfg.table)
     .insert({
@@ -89,6 +113,23 @@ export async function createItem(cfg, prevState, formData) {
     return formFailure(prevState, values, {
       error: `Could not create the ${cfg.noun}: ${error.message}`,
     });
+  }
+
+  if (testCaseIds.length > 0) {
+    const rows = testCaseIds.map((testCaseId, index) => ({
+      project_id: project.id,
+      [cfg.parentKey]: created.id,
+      test_case_id: testCaseId,
+      position: index,
+    }));
+    const { error: linkError } = await supabase.from(cfg.linkTable).insert(rows);
+    if (linkError) {
+      // Nothing half-made: the empty new item is archived.
+      await discardClone(supabase, cfg, created.id);
+      return formFailure(prevState, values, {
+        error: `Could not add the test cases: ${linkError.message}`,
+      });
+    }
   }
 
   revalidatePath(cfg.listPath, "page");

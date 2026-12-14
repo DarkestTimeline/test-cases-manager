@@ -22,6 +22,7 @@ import Badge from "./Badge";
 import Button from "./Button";
 import ConfirmButton from "./ConfirmButton";
 import SearchInput from "./SearchInput";
+import SegmentedButtons from "./SegmentedButtons";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -133,7 +134,7 @@ function Row({
       <Link
         href={`${base}/test-cases/${testCase.id}/edit`}
         title={testCase.title}
-        className="min-w-0 flex-1 truncate underline underline-offset-2 hover:text-primary"
+        className="min-w-0 flex-1 truncate underline-offset-2 hover:text-primary hover:underline"
       >
         {testCase.title}
       </Link>
@@ -151,10 +152,11 @@ function Row({
         <input type="hidden" name={linkField} value={item.id} />
         <input type="hidden" name={parentField} value={parentId} />
         <ConfirmButton
-          variant="icon"
+          variant="iconDanger"
           aria-label={`Remove ${testCase.title} from this ${parentLabel}`}
           message={`Remove this test case from the ${parentLabel}?`}
-          className="rounded p-1"
+          confirmLabel="Remove"
+          className="rounded p-2"
         >
           <CloseIcon size={14} />
         </ConfirmButton>
@@ -264,6 +266,14 @@ export default function CaseList({
     }
   }
 
+  // A failed remove is reported above the list: a popover inside a row would
+  // be clipped by the group's rounded, overflow-hidden frame.
+  async function removeRow(formData) {
+    setSaveError(null);
+    const result = await remove(formData);
+    if (result?.error) setSaveError(result.error);
+  }
+
   const renderRow = (item) => (
     <Row
       key={item.id}
@@ -277,7 +287,7 @@ export default function CaseList({
       parentLabel={parentLabel}
       parentField={parentField}
       linkField={linkField}
-      remove={remove}
+      remove={removeRow}
     />
   );
 
@@ -300,30 +310,15 @@ export default function CaseList({
             ariaLabel="Filter test cases"
           />
           {groupable && (
-            <div
-              role="group"
-              aria-label="View"
-              className="flex overflow-hidden rounded border text-sm"
-            >
-              {[
-                ["grouped", "Grouped"],
-                ["flat", "Flat list"],
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={view === value}
-                  onClick={() => setView(value)}
-                  className={`px-3 py-2 ${
-                    view === value
-                      ? "bg-primary text-white"
-                      : "text-slate-600 hover:bg-slate-50"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedButtons
+              label="View"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "grouped", label: "Grouped" },
+                { value: "flat", label: "Flat list" },
+              ]}
+            />
           )}
         </div>
       )}
@@ -351,6 +346,7 @@ export default function CaseList({
               variant="dangerOutline"
               className="ml-auto"
               message={`Remove ${count} test case${count === 1 ? "" : "s"} from this ${parentLabel}?`}
+              confirmLabel="Remove"
             >
               Remove {count} from {parentLabel}
             </ConfirmButton>

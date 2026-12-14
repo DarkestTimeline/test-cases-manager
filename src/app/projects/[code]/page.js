@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 function RunRow({ run, base, showOutcome }) {
   return (
     <li>
-      <Link href={`${base}/runs/${run.id}`}>
+      <Link href={`${base}/runs/${run.id}`} className="block">
         <Card className="flex items-center justify-between gap-3 hover:border-primary transition-colors">
           <div className="min-w-0">
             <span className="font-medium">
@@ -216,8 +216,8 @@ export default async function ProjectOverview({ params }) {
                   <span
                     className={`shrink-0 text-xs font-medium ${
                       result.status === "fail"
-                        ? "text-red-600"
-                        : "text-amber-600"
+                        ? "text-danger"
+                        : "text-warning"
                     }`}
                   >
                     {formatStatusLabel(result.status)}

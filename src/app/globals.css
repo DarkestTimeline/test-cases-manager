@@ -57,6 +57,27 @@
    component, the color scales and brand tokens the app already uses are
    re-mapped here, so every existing bg-/text-/border- utility follows.
    --------------------------------------------------------------------- */
+/* One keyboard-focus look for every field, link and button. Utilities such as
+   focus:outline-none still win where a component sets its own. */
+@layer base {
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--color-primary);
+  }
+  input:not([type="checkbox"]):not([type="radio"]):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -1px;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Short windows (small laptops, phones): tighten vertical spacing. */

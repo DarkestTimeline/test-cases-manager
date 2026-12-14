@@ -8,6 +8,7 @@ import FormSubmitButton from "./FormSubmitButton";
 import Field from "@/components/Field";
 import { PlayIcon } from "./icons";
 import DevicePicker from "./DevicePicker";
+import { Bone } from "./Skeleton";
 
 // The form inside the dialog. startRun reports problems (an empty suite, a
 // database error) as { error }, which is shown here instead of a crash page.
@@ -122,14 +123,10 @@ export default function StartRunButton({
           Start run
         </Button>
       ) : variant === "inline" ? (
-        <button
-          type="button"
-          onClick={open}
-          className="inline-flex items-center gap-1.5 rounded bg-primary px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
-        >
-          <PlayIcon size={12} />
+        <Button type="button" size="sm" onClick={open}>
+          <PlayIcon size={12} className="mr-1.5" />
           Run
-        </button>
+        </Button>
       ) : (
         <button
           type="button"
@@ -153,7 +150,23 @@ export default function StartRunButton({
               {loadError}
             </p>
           ) : suites === null ? (
-            <p className="text-slate-400 text-sm">Loading suites…</p>
+            <div aria-busy="true" className="space-y-4 motion-safe:animate-pulse">
+              <span className="sr-only">Loading suites…</span>
+              {[0, 1, 2].map((i) => (
+                <div key={i}>
+                  <Bone className="mb-1 h-5 w-16" />
+                  <Bone className="h-[42px] w-full" />
+                </div>
+              ))}
+              <div className="flex gap-2">
+                <Bone className="h-9 w-28" radius="full" />
+                <Bone className="h-9 w-24" radius="full" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Bone className="h-9 w-20" />
+                <Bone className="h-9 w-24" />
+              </div>
+            </div>
           ) : suites.length === 0 ? (
             <p className="text-slate-500">
               No suites exist in this project yet — create one first.

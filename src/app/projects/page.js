@@ -2,6 +2,7 @@ import ActionForm from "@/components/ActionForm";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import Button from "@/components/Button";
+import ConfirmButton from "@/components/ConfirmButton";
 import { getCurrentRole } from "@/lib/currentRole";
 import { projectTileColor, projectInitials } from "@/lib/projectColor";
 import LocalTime from "@/components/LocalTime";
@@ -61,7 +62,7 @@ export default async function ProjectsPage({ searchParams }) {
   ]);
   const isAdmin = role === "admin";
 
-  if (error) return <p className="p-8 text-red-600">Error: {error.message}</p>;
+  if (error) return <p className="p-8 text-danger">Error: {error.message}</p>;
 
   const totalCases = projects.reduce(
     (sum, p) => sum + countOf(p.test_cases),
@@ -130,7 +131,7 @@ export default async function ProjectsPage({ searchParams }) {
                   >
                     {projectInitials(project.name, project.code)}
                   </span>
-                  <div className="min-w-0 flex-1">
+                  <div className={`min-w-0 flex-1${isAdmin ? " pr-36" : ""}`}>
                     <Link
                       href={`/projects/${project.code}`}
                       className="line-clamp-2 break-words font-semibold text-slate-900 after:absolute after:inset-0 after:content-['']"
@@ -161,13 +162,21 @@ export default async function ProjectsPage({ searchParams }) {
                           name="projectId"
                           value={project.id}
                         />
-                        <Button
-                          type="submit"
-                          variant={showingArchived ? "success" : "secondary"}
-                          size="sm"
-                        >
-                          {showingArchived ? "Restore" : "Archive"}
-                        </Button>
+                        {showingArchived ? (
+                          <Button type="submit" variant="success" size="sm">
+                            Restore
+                          </Button>
+                        ) : (
+                          <ConfirmButton
+                            variant="secondary"
+                            size="sm"
+                            confirmVariant="primary"
+                            confirmLabel="Archive"
+                            message={`Archive ${project.name}? It and everything in it is hidden until you restore it.`}
+                          >
+                            Archive
+                          </ConfirmButton>
+                        )}
                       </ActionForm>
                     </div>
                   )}

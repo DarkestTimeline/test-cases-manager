@@ -18,6 +18,7 @@ import Badge from "@/components/Badge";
 import BackLink from "@/components/BackLink";
 import CaseList from "@/components/CaseList";
 import StartRunButton from "@/components/StartRunButton";
+import AddModulesDialog from "@/components/AddModulesDialog";
 import AddTestCasesDialog from "@/components/AddTestCasesDialog";
 import { buildModuleIndex } from "@/lib/moduleIndex";
 import { PAGE } from "@/lib/pageWidths";
@@ -88,9 +89,9 @@ export default async function SuiteDetail({ params }) {
   }));
 
   return (
-    <main className={PAGE.standard}>
+    <main className={PAGE.wide}>
       <BackLink href={`/projects/${project.code}/suites`} label="Suites" />
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         <Badge
           className={
             suite.archived_at
@@ -131,9 +132,9 @@ export default async function SuiteDetail({ params }) {
         className="space-y-3 mb-8 border-b pb-6"
       />
 
-      <div className="mb-2 flex items-center justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <h2>Test Cases in this Suite</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!suite.archived_at && !project.archived_at && (
             <StartRunButton
               projectCode={project.code}
@@ -141,6 +142,14 @@ export default async function SuiteDetail({ params }) {
               variant="secondary"
             />
           )}
+          <AddModulesDialog
+            action={addTestCasesToSuite}
+            parentField="suiteId"
+            parentId={suite.id}
+            parentName={suite.name}
+            parentLabel="suite"
+            cases={pickerCases}
+          />
           <AddTestCasesDialog
             action={addTestCasesToSuite}
             parentField="suiteId"

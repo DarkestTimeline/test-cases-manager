@@ -285,6 +285,13 @@ export const SearchIcon = (p) => (
   </Svg>
 );
 
+export const ArrowLeftIcon = (p) => (
+  <Svg {...p}>
+    <path d="M19 12H5" />
+    <path d="m12 19-7-7 7-7" />
+  </Svg>
+);
+
 export const ChevronDownIcon = (p) => (
   <Svg {...p}>
     <path d="m6 9 6 6 6-6" />

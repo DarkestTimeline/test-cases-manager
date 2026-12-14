@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
+import Button from "./Button";
 import { DeviceTypeIcon } from "./DeviceIcon";
 import { CheckIcon } from "./icons";
 import { deviceSummary, deviceTypeLabel } from "@/lib/deviceFormat";
@@ -60,22 +61,22 @@ export default function DevicePicker({ devices, selectedIds }) {
           <span>
             {selected.size} of {devices.length} selected
           </span>
-          <button
+          <Button
             type="button"
+            variant="ghost"
             disabled={selected.size === devices.length}
             onClick={() => setSelected(new Set(devices.map((d) => d.id)))}
-            className="font-medium text-primary hover:underline disabled:opacity-40 disabled:no-underline"
           >
             All
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
             disabled={selected.size === 0}
             onClick={() => setSelected(new Set())}
-            className="font-medium text-primary hover:underline disabled:opacity-40 disabled:no-underline"
           >
             None
-          </button>
+          </Button>
         </span>
       </div>
 

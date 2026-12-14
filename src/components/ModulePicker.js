@@ -59,7 +59,7 @@ export default function ModulePicker({
     <div>
       <p className="text-sm font-medium mb-1">Modules</p>
       {modules.length > 0 && (
-        <div className="space-y-1">
+        <div className="max-h-64 space-y-1 overflow-y-auto">
           {modules.map((mod) => (
             <label
               key={mod.id}

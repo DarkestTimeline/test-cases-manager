@@ -14,7 +14,7 @@ export default function SettingsLayout({ children }) {
   const { code } = useParams();
 
   return (
-    <main className={PAGE.medium}>
+    <main className={PAGE.wide}>
       <h1 className="mb-4">Import / Export</h1>
 
       <div className="flex gap-1 mb-6 border-b">

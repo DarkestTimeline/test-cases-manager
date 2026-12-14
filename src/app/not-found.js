@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Button from "@/components/Button";
 import Card from "@/components/Card";
 import { PAGE } from "@/lib/pageWidths";
 
@@ -16,12 +16,7 @@ export default function NotFound() {
         <p className="mb-5 text-sm text-slate-600">
           This page does not exist, or the item it showed has been removed.
         </p>
-        <Link
-          href="/projects"
-          className="inline-block rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
-        >
-          Back to projects
-        </Link>
+        <Button href="/projects">Back to projects</Button>
       </Card>
     </main>
   );

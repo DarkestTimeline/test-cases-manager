@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatId } from "@/lib/displayId";
 import { archiveSuite, restoreSuite } from "./actions";
 import Button from "@/components/Button";
+import SearchInput from "@/components/SearchInput";
 import Card from "@/components/Card";
 import { buildSearchFilter } from "@/lib/searchFilter";
 import { PAGE } from '@/lib/pageWidths'
@@ -55,7 +56,7 @@ export default async function SuitesList({ params, searchParams }) {
 
   const { data: suites, error, count } = await query;
 
-  if (error) return <p className="p-8 text-red-600">Error: {error.message}</p>;
+  if (error) return <p className="p-8 text-danger">Error: {error.message}</p>;
 
   const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
 
@@ -90,13 +91,13 @@ export default async function SuitesList({ params, searchParams }) {
         {showingArchived && (
           <input type="hidden" name="archived" value="true" />
         )}
-        <input
-          type="text"
-          name="search"
-          defaultValue={search || ""}
-          placeholder="Search by name or code..."
-          className="border rounded p-2 text-sm flex-1 max-w-xs"
-        />
+        <SearchInput
+            name="search"
+            defaultValue={search || ""}
+            placeholder="Search by name or code..."
+            ariaLabel="Search suites"
+            className="flex-1 max-w-xs"
+          />
         <Button type="submit">Search</Button>
         {search && (
           <Button
@@ -110,7 +111,7 @@ export default async function SuitesList({ params, searchParams }) {
       </form>
 
       {suites.length === 0 ? (
-        <p className="text-gray-500">
+        <p className="text-slate-500">
           {search
             ? "No suites match your search."
             : showingArchived
@@ -121,10 +122,8 @@ export default async function SuitesList({ params, searchParams }) {
         <>
           <ul className="space-y-3">
             {suites.map((suite) => (
-              <Card
-                key={suite.id}
-                className="flex justify-between items-start gap-3"
-              >
+              <li key={suite.id}>
+              <Card className="flex justify-between items-start gap-3">
                 <Link href={`${base}/suites/${suite.id}`} className="flex-1">
                   <span className="font-semibold">
                     {suite.seq_number && (
@@ -180,6 +179,7 @@ export default async function SuitesList({ params, searchParams }) {
                   />
                 </div>
               </Card>
+              </li>
             ))}
           </ul>
 
@@ -193,9 +193,9 @@ export default async function SuitesList({ params, searchParams }) {
                   ← Previous
                 </Button>
               ) : (
-                <span className="text-sm text-gray-300">← Previous</span>
+                <span className="text-sm text-slate-300">← Previous</span>
               )}
-              <span className="text-sm text-gray-500">
+              <span className="text-sm text-slate-500">
                 Page {currentPage} of {totalPages}
               </span>
               {currentPage < totalPages ? (
@@ -206,7 +206,7 @@ export default async function SuitesList({ params, searchParams }) {
                   Next →
                 </Button>
               ) : (
-                <span className="text-sm text-gray-300">Next →</span>
+                <span className="text-sm text-slate-300">Next →</span>
               )}
             </div>
           )}

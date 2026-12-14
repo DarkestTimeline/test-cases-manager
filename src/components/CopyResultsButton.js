@@ -64,16 +64,16 @@ export default function CopyResultsButton({ plainText, html }) {
 
   return (
     <>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2">
         {buttons.map(([kind, label]) => (
           <Button
             key={kind}
             type="button"
             variant="secondary"
             onClick={() => copy(kind)}
-            // A fixed width, so the buttons do not move when "Copy ..." turns
-            // into "Copied" (and back).
-            style={{ minWidth: 208, justifyContent: "center" }}
+            // Full width and centred, so the buttons do not move when
+            // "Copy ..." turns into "Copied" (and back).
+            className="w-full justify-center"
           >
             {copied === kind ? (
               <CheckIcon size={16} className="mr-1.5" />

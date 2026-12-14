@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatId } from "@/lib/displayId";
 import { archiveStepBlock, restoreStepBlock } from "./actions";
 import Button from "@/components/Button";
+import SearchInput from "@/components/SearchInput";
 import Card from "@/components/Card";
 import { buildSearchFilter } from "@/lib/searchFilter";
 import { PAGE } from "@/lib/pageWidths";
@@ -55,7 +56,7 @@ export default async function StepBlocksList({ params, searchParams }) {
 
   const { data: blocks, error, count } = await query;
 
-  if (error) return <p className="p-8 text-red-600">Error: {error.message}</p>;
+  if (error) return <p className="p-8 text-danger">Error: {error.message}</p>;
 
   const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
 
@@ -97,13 +98,13 @@ export default async function StepBlocksList({ params, searchParams }) {
         {showingArchived && (
           <input type="hidden" name="archived" value="true" />
         )}
-        <input
-          type="text"
-          name="search"
-          defaultValue={search || ""}
-          placeholder="Search by title, steps or code..."
-          className="border rounded p-2 text-sm flex-1 max-w-xs"
-        />
+        <SearchInput
+            name="search"
+            defaultValue={search || ""}
+            placeholder="Search by title, steps or code..."
+            ariaLabel="Search step blocks"
+            className="flex-1 max-w-xs"
+          />
         <Button type="submit">Search</Button>
         {search && (
           <Button
@@ -117,7 +118,7 @@ export default async function StepBlocksList({ params, searchParams }) {
       </form>
 
       {blocks.length === 0 ? (
-        <p className="text-gray-500">
+        <p className="text-slate-500">
           {search
             ? "No step blocks match your search."
             : showingArchived
@@ -133,10 +134,8 @@ export default async function StepBlocksList({ params, searchParams }) {
                 ? richTextToPlainText(steps[0].action)
                 : "";
               return (
-                <Card
-                  key={block.id}
-                  className="flex justify-between items-start gap-3"
-                >
+                <li key={block.id}>
+                <Card className="flex justify-between items-start gap-3">
                   <Link
                     href={`${base}/step-blocks/${block.id}`}
                     className="min-w-0 flex-1"
@@ -170,6 +169,7 @@ export default async function StepBlocksList({ params, searchParams }) {
                     />
                   </div>
                 </Card>
+                </li>
               );
             })}
           </ul>
@@ -184,9 +184,9 @@ export default async function StepBlocksList({ params, searchParams }) {
                   ← Previous
                 </Button>
               ) : (
-                <span className="text-sm text-gray-300">← Previous</span>
+                <span className="text-sm text-slate-300">← Previous</span>
               )}
-              <span className="text-sm text-gray-500">
+              <span className="text-sm text-slate-500">
                 Page {currentPage} of {totalPages}
               </span>
               {currentPage < totalPages ? (
@@ -197,7 +197,7 @@ export default async function StepBlocksList({ params, searchParams }) {
                   Next →
                 </Button>
               ) : (
-                <span className="text-sm text-gray-300">Next →</span>
+                <span className="text-sm text-slate-300">Next →</span>
               )}
             </div>
           )}

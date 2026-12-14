@@ -49,7 +49,7 @@ export default async function EditStepBlock({ params }) {
         href={`/projects/${project.code}/step-blocks`}
         label="Step Blocks"
       />
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex flex-wrap items-center gap-2 mb-4">
         <Badge
           className={
             block.archived_at
@@ -64,15 +64,13 @@ export default async function EditStepBlock({ params }) {
             {formatId("SB", block.seq_number)}
           </span>
         )}
-      </div>
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <h1>Edit Step Block</h1>
         <CloneToProjectButton
           kind="step_block"
           id={block.id}
           projects={otherProjects}
         />
       </div>
+      <h1 className="mb-6">Edit Step Block</h1>
       {block.archived_at && (
         <p className="mb-4 text-sm text-slate-600">
           This step block is archived. Restore it from the list to use it.
@@ -109,6 +107,7 @@ export default async function EditStepBlock({ params }) {
         hiddenFields={{ projectCode: project.code, stepBlockId: block.id }}
         initialValues={{ title: block.title, steps: cleanSteps(block.steps) }}
         submitLabel="Save Changes"
+        cancelHref={`/projects/${project.code}/step-blocks`}
         pendingLabel="Saving..."
       />
     </main>

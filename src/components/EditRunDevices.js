@@ -62,13 +62,14 @@ export default function EditRunDevices({ runId, devices, current }) {
 
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => setIsOpen(true)}
-        className="min-h-9 rounded-md px-2 text-sm font-medium text-primary hover:underline"
+        className="min-h-9 px-2"
       >
         Edit
-      </button>
+      </Button>
 
       {isOpen && (
         <Modal label="Edit run devices" onClose={() => setIsOpen(false)}>

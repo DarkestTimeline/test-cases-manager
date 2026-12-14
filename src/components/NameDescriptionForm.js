@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Field, { RequiredNote } from "@/components/Field";
-import FormSubmitButton from "@/components/FormSubmitButton";
+import FormActions from "@/components/FormActions";
 
 const initialState = {
   error: null,
@@ -17,9 +17,11 @@ export default function NameDescriptionForm({
   initialValues,
   hiddenFields = {},
   submitLabel,
+  cancelHref,
   pendingLabel,
   large = false,
   className = "space-y-4",
+  children = null,
 }) {
   const [state, formAction] = useActionState(action, initialState);
   const [editedAttempt, setEditedAttempt] = useState(-1);
@@ -66,14 +68,18 @@ export default function NameDescriptionForm({
         />
       </Field>
 
+      {children}
+
       {showSuccess && (
         <p role="status" className="text-success text-sm">
           {state.success}
         </p>
       )}
-      <FormSubmitButton pendingLabel={pendingLabel}>
-        {submitLabel}
-      </FormSubmitButton>
+      <FormActions
+        submitLabel={submitLabel}
+        pendingLabel={pendingLabel}
+        cancelHref={cancelHref}
+      />
     </form>
   );
 }

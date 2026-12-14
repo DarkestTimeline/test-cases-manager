@@ -22,7 +22,7 @@ export default function Field({
         </span>
       )}
       {hint && !error && (
-        <span className="block text-xs text-slate-400 mt-1">{hint}</span>
+        <span className="block text-xs text-slate-500 mt-1">{hint}</span>
       )}
     </label>
   );

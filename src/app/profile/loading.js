@@ -32,22 +32,25 @@ export default function Loading() {
           </div>
         </Card>
 
-        <div className="space-y-3">
+        <Card className="space-y-3">
           <Bone className="h-5 w-28" />
-          <Bone className="h-10 w-full" />
+          <div>
+            <Bone className="mb-1 h-5 w-12" />
+            <Bone className="h-[42px] w-full" />
+          </div>
           <Bone className="h-6 w-24" />
-        </div>
+        </Card>
 
-        <div className="space-y-3">
+        <Card className="space-y-3">
           <Bone className="h-5 w-36" />
           {Array.from({ length: 3 }).map((_, i) => (
             <div key={i}>
               <Bone className="h-5 w-32 mb-1" />
-              <Bone className="h-10 w-full" />
+              <Bone className="h-[42px] w-full" />
             </div>
           ))}
           <Bone className="h-6 w-32" />
-        </div>
+        </Card>
       </div>
     </SkeletonPage>
   );

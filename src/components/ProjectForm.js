@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Field, { RequiredNote } from "@/components/Field";
-import FormSubmitButton from "@/components/FormSubmitButton";
+import FormActions from "@/components/FormActions";
 
 const initialState = {
   error: null,
@@ -21,6 +21,7 @@ export default function ProjectForm({
   hiddenFields = {},
   lockedCode = null,
   submitLabel,
+  cancelHref,
   pendingLabel,
   className = "space-y-4",
 }) {
@@ -103,9 +104,11 @@ export default function ProjectForm({
           {state.success}
         </p>
       )}
-      <FormSubmitButton pendingLabel={pendingLabel}>
-        {submitLabel}
-      </FormSubmitButton>
+      <FormActions
+        submitLabel={submitLabel}
+        pendingLabel={pendingLabel}
+        cancelHref={cancelHref}
+      />
     </form>
   );
 }

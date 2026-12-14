@@ -14,6 +14,7 @@ import RichTextEditor from "@/components/RichTextEditor";
 import RichTextView from "@/components/RichTextView";
 import { isRichTextEmpty } from "@/lib/richText";
 import { formatStatusLabel } from "@/lib/formatLabel";
+import { ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
 
 function summarize(results) {
   const counts = countByStatus(results);
@@ -60,8 +61,12 @@ function ModuleSection({
           className="w-full flex justify-between items-center text-left"
         >
           <span className="flex items-center gap-2">
-            <span className="text-sm text-slate-400">
-              {isExpanded ? "▼" : "▶"}
+            <span className="text-slate-500">
+              {isExpanded ? (
+                <ChevronDownIcon size={16} />
+              ) : (
+                <ChevronRightIcon size={16} />
+              )}
             </span>
             {title}
           </span>
@@ -168,7 +173,7 @@ export default function ResultsList({
   return (
     <div className="space-y-6">
       {!isLocked && (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           Tip: hover a step (or a test case) and press{" "}
           <kbd className="px-1 py-0.5 bg-slate-100 rounded border text-slate-600">
             P
@@ -389,14 +394,14 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
       className={`border rounded-lg p-4 transition-shadow transition-colors ${RESOLVED_ACCENT[status] || ""} ${isHovered && !isLocked && !hoveredStepId ? "ring-2 ring-primary" : ""}`}
     >
       <div className="flex justify-between items-start gap-3">
-        <h2 className="text-base font-semibold text-slate-900">
+        <h3 className="text-base font-semibold text-slate-900">
           {result.test_case_code && (
             <span className="text-slate-400 font-normal mr-2">
               {result.test_case_code}
             </span>
           )}
           {result.title}
-        </h2>
+        </h3>
         <Badge className={STATUS_STYLES[status]}>
           {formatStatusLabel(status)}
         </Badge>

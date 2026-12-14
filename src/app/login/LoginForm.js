@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { login, loginAsDemo } from "./actions";
 import Button from "@/components/Button";
+import FormSubmitButton from "@/components/FormSubmitButton";
 import Field from "@/components/Field";
 import PasswordInput from "@/components/PasswordInput";
 import { AUTH_INPUT } from "@/lib/authStyles";
@@ -65,20 +66,20 @@ export default function LoginForm({ initialError }) {
 
       <div className="my-6 flex items-center gap-3 short:my-4">
         <div className="flex-1 border-t" />
-        <span className="text-xs text-slate-400">or</span>
+        <span className="text-xs text-slate-500">or</span>
         <div className="flex-1 border-t" />
       </div>
 
       <form action={loginAsDemo}>
-        <Button
-          type="submit"
+        <FormSubmitButton
           variant="secondary"
           size="lg"
+          pendingLabel="Starting demo..."
           className="w-full short:py-2"
         >
           Try the Demo
-        </Button>
-        <p className="mt-2 text-center text-xs text-slate-400">
+        </FormSubmitButton>
+        <p className="mt-2 text-center text-xs text-slate-500">
           Explore with sample data. No account needed.
         </p>
       </form>

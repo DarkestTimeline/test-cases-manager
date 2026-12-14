@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatId } from "@/lib/displayId";
 import { archiveModule, restoreModule } from "./actions";
 import Button from "@/components/Button";
+import SearchInput from "@/components/SearchInput";
 import Card from "@/components/Card";
 import { buildSearchFilter } from "@/lib/searchFilter";
 import { PAGE } from '@/lib/pageWidths'
@@ -50,7 +51,7 @@ export default async function ModulesList({ params, searchParams }) {
 
   const { data: modules, error, count } = await query;
 
-  if (error) return <p className="p-8 text-red-600">Error: {error.message}</p>;
+  if (error) return <p className="p-8 text-danger">Error: {error.message}</p>;
 
   const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
 
@@ -85,13 +86,13 @@ export default async function ModulesList({ params, searchParams }) {
         {showingArchived && (
           <input type="hidden" name="archived" value="true" />
         )}
-        <input
-          type="text"
-          name="search"
-          defaultValue={search || ""}
-          placeholder="Search by name or code..."
-          className="border rounded p-2 text-sm flex-1 max-w-xs"
-        />
+        <SearchInput
+            name="search"
+            defaultValue={search || ""}
+            placeholder="Search by name or code..."
+            ariaLabel="Search modules"
+            className="flex-1 max-w-xs"
+          />
         <Button type="submit">Search</Button>
         {search && (
           <Button
@@ -105,7 +106,7 @@ export default async function ModulesList({ params, searchParams }) {
       </form>
 
       {modules.length === 0 ? (
-        <p className="text-gray-500">
+        <p className="text-slate-500">
           {search
             ? "No modules match your search."
             : showingArchived
@@ -116,10 +117,8 @@ export default async function ModulesList({ params, searchParams }) {
         <>
           <ul className="space-y-3">
             {modules.map((mod) => (
-              <Card
-                key={mod.id}
-                className="flex justify-between items-start gap-3"
-              >
+              <li key={mod.id}>
+              <Card className="flex justify-between items-start gap-3">
                 <Link href={`${base}/modules/${mod.id}`} className="flex-1">
                   <span className="font-semibold">
                     {mod.seq_number && (
@@ -149,6 +148,7 @@ export default async function ModulesList({ params, searchParams }) {
                   />
                 </div>
               </Card>
+              </li>
             ))}
           </ul>
 
@@ -162,9 +162,9 @@ export default async function ModulesList({ params, searchParams }) {
                   ← Previous
                 </Button>
               ) : (
-                <span className="text-sm text-gray-300">← Previous</span>
+                <span className="text-sm text-slate-300">← Previous</span>
               )}
-              <span className="text-sm text-gray-500">
+              <span className="text-sm text-slate-500">
                 Page {currentPage} of {totalPages}
               </span>
               {currentPage < totalPages ? (
@@ -175,7 +175,7 @@ export default async function ModulesList({ params, searchParams }) {
                   Next →
                 </Button>
               ) : (
-                <span className="text-sm text-gray-300">Next →</span>
+                <span className="text-sm text-slate-300">Next →</span>
               )}
             </div>
           )}

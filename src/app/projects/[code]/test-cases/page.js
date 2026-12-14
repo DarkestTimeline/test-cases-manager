@@ -4,6 +4,8 @@ import Link from "next/link";
 import { formatId } from "@/lib/displayId";
 import { archiveTestCase, restoreTestCase } from "./actions";
 import Button from "@/components/Button";
+import Card from "@/components/Card";
+import SearchInput from "@/components/SearchInput";
 import AutoSubmitForm from "@/components/AutoSubmitForm";
 import Badge from "@/components/Badge";
 import CollapsibleFilters from "@/components/CollapsibleFilters";
@@ -116,12 +118,12 @@ export default async function TestCasesList({ params, searchParams }) {
           <input type="hidden" name="archived" value="true" />
         )}
         <div className="flex gap-2 mb-2">
-          <input
-            type="text"
+          <SearchInput
             name="search"
             defaultValue={search || ""}
             placeholder="Search title, steps or code..."
-            className="border rounded p-2 text-sm flex-1 max-w-xs"
+            ariaLabel="Search test cases"
+            className="flex-1 max-w-xs"
           />
           <Button type="submit">Search</Button>
           {search && (
@@ -184,10 +186,8 @@ export default async function TestCasesList({ params, searchParams }) {
         <>
           <ul className="space-y-3">
             {testCases.map((tc) => (
-              <li
-                key={tc.id}
-                className="border rounded p-4 flex justify-between items-start gap-3 hover:border-primary transition-colors"
-              >
+              <li key={tc.id}>
+              <Card className="flex justify-between items-start gap-3 transition-colors hover:border-primary">
                 <Link href={`${base}/test-cases/${tc.id}/edit`} className="flex-1">
                   <span className="font-semibold text-slate-900">
                     {tc.seq_number && (
@@ -217,6 +217,7 @@ export default async function TestCasesList({ params, searchParams }) {
                     idField="testCaseId"
                   />
                 </div>
+              </Card>
               </li>
             ))}
           </ul>

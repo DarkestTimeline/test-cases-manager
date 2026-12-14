@@ -199,7 +199,9 @@ function DeviceTile({ device, onEdit }) {
             <ConfirmButton
               aria-label={`Delete ${device.name}`}
               message={`Delete ${device.name}? This cannot be undone.`}
-              className="rounded-md p-2 hover:bg-slate-100"
+              confirmLabel="Delete"
+              variant="dangerIcon"
+              className="p-2"
             >
               <TrashIcon size={18} />
             </ConfirmButton>

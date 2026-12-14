@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { toggleUserRole, toggleUserActive } from "../actions";
 import Badge from "@/components/Badge";
-import Button from "@/components/Button";
+import Card from "@/components/Card";
+import ConfirmButton from "@/components/ConfirmButton";
 import { formatStatusLabel } from "@/lib/formatLabel";
 import { PAGE } from '@/lib/pageWidths'
 
@@ -34,13 +35,11 @@ export default async function AdminUsersPage() {
       <h1 className="mb-6">Manage Users</h1>
       <ul className="space-y-3">
         {profiles.map((profile) => (
-          <li
-            key={profile.id}
-            className="border rounded-lg p-4 flex justify-between items-center"
-          >
-            <div>
+          <li key={profile.id}>
+          <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
               <p className="font-medium">{profile.display_name}</p>
-              <p className="text-sm text-slate-500">{profile.email}</p>
+              <p className="break-all text-sm text-slate-500">{profile.email}</p>
               <p className="text-xs text-slate-400">
                 Member since{" "}
                 <LocalTime value={profile.created_at} format="date" />
@@ -61,7 +60,7 @@ export default async function AdminUsersPage() {
               </div>
             </div>
             {profile.id !== user.id && (
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <form action={toggleUserRole}>
                   <input type="hidden" name="userId" value={profile.id} />
                   <input
@@ -69,11 +68,23 @@ export default async function AdminUsersPage() {
                     name="newRole"
                     value={profile.role === "admin" ? "user" : "admin"}
                   />
-                  <Button type="submit" variant="secondary" size="sm">
+                  <ConfirmButton
+                    variant="secondary"
+                    size="sm"
+                    message={
+                      profile.role === "admin"
+                        ? `Remove admin rights from ${profile.display_name}?`
+                        : `Give ${profile.display_name} admin rights?`
+                    }
+                    confirmVariant="primary"
+                    confirmLabel={
+                      profile.role === "admin" ? "Demote" : "Promote"
+                    }
+                  >
                     {profile.role === "admin"
                       ? "Demote to User"
                       : "Promote to Admin"}
-                  </Button>
+                  </ConfirmButton>
                 </form>
                 <form action={toggleUserActive}>
                   <input type="hidden" name="userId" value={profile.id} />
@@ -82,16 +93,23 @@ export default async function AdminUsersPage() {
                     name="newActive"
                     value={(!profile.is_active).toString()}
                   />
-                  <Button
-                    type="submit"
+                  <ConfirmButton
                     variant={profile.is_active ? "danger" : "success"}
+                    confirmVariant={profile.is_active ? "danger" : "success"}
+                    confirmLabel={profile.is_active ? "Deactivate" : "Reactivate"}
                     size="sm"
+                    message={
+                      profile.is_active
+                        ? `Deactivate ${profile.display_name}? They will no longer be able to use the app.`
+                        : `Reactivate ${profile.display_name}?`
+                    }
                   >
                     {profile.is_active ? "Deactivate" : "Reactivate"}
-                  </Button>
+                  </ConfirmButton>
                 </form>
               </div>
             )}
+          </Card>
           </li>
         ))}
       </ul>
