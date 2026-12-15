@@ -1,6 +1,6 @@
 import { buildListHref } from "@/lib/listHref";
-import { countByStatus } from "@/lib/runStatus";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/currentUser";
 import Link from "next/link";
 import {
   STATUS_STYLES,
@@ -59,9 +59,7 @@ export default async function RunsDashboard({ params, searchParams }) {
 
   let currentUserId = null;
   if (mine) {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser(supabase);
     currentUserId = user?.id ?? null;
   }
   const mineConflict = Boolean(
@@ -70,7 +68,9 @@ export default async function RunsDashboard({ params, searchParams }) {
 
   let query = supabase
     .from("test_runs")
-    .select("*, suites(name, seq_number), run_results(status)", {
+    // status_counts is a database function that counts the results of each run
+    // by status, so the result rows themselves never have to be sent here.
+    .select("*, suites(name, seq_number), status_counts", {
       count: "exact",
     })
     .eq("project_id", project.id)
@@ -85,12 +85,10 @@ export default async function RunsDashboard({ params, searchParams }) {
   if (endDate) query = query.lte("started_at", `${endDate}T23:59:59.999`);
   if (outcome) query = query.eq("outcome", outcome);
 
-  const { data: runs, error, count } = await query;
-  if (error) return <p className="p-8 text-danger">Error: {error.message}</p>;
-
-  const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
-
-  const [{ data: suites }, { data: testers }] = await Promise.all([
+  // The runs and the two filter lists do not depend on each other.
+  const [{ data: runs, error, count }, { data: suites }, { data: testers }] =
+    await Promise.all([
+    query,
     supabase
       .from("suites")
       .select("id, name, seq_number")
@@ -101,9 +99,22 @@ export default async function RunsDashboard({ params, searchParams }) {
       .select("id, display_name, is_active")
       .order("display_name"),
   ]);
+  if (error) return <p className="p-8 text-danger">Error: {error.message}</p>;
+
+  const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
 
   function countsFor(run) {
-    return countByStatus(run.run_results);
+    return {
+      pass: 0,
+      fail: 0,
+      blocked: 0,
+      skipped: 0,
+      pending: 0,
+      ...run.status_counts,
+    };
+  }
+  function totalFor(run) {
+    return Object.values(countsFor(run)).reduce((sum, n) => sum + n, 0);
   }
 
   const filters = [
@@ -340,7 +351,7 @@ export default async function RunsDashboard({ params, searchParams }) {
                           <div className="mt-3">
                             <ProgressBar
                               counts={counts}
-                              total={run.run_results.length}
+                              total={totalFor(run)}
                             />
                           </div>
                           <div className="flex flex-wrap gap-2 mt-2">

@@ -1,5 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import "./globals.css";
 import { createClient } from "@/lib/supabase/server";
 import AppSidebar from "@/components/AppSidebar";
@@ -36,7 +37,7 @@ export default async function RootLayout({ children }) {
     const [{ data: profileData }, { data: projectsData }] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, display_name, role")
+        .select("id, display_name, role, is_active")
         .eq("id", userId)
         .single(),
       supabase
@@ -46,6 +47,10 @@ export default async function RootLayout({ children }) {
     ]);
     profile = profileData;
     projects = projectsData || [];
+
+    // A deactivated account is signed out here (the proxy no longer looks the
+    // profile up on every request). The database already refuses it any data.
+    if (profile && profile.is_active === false) redirect("/auth/deactivated");
   }
 
   const cookieStore = await cookies();

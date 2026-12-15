@@ -3,9 +3,16 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getProject } from "@/lib/project";
 import { getCurrentRole } from "@/lib/currentRole";
+import { getCurrentUser } from "@/lib/currentUser";
 import { fetchAllRows } from "@/lib/fetchAll";
 import { parseIdParam } from "@/lib/params";
 import ResultsList from "./ResultsList";
+import {
+  RunLiveProvider,
+  LiveProgress,
+  LiveRunActions,
+  LiveCopyResults,
+} from "./RunLive";
 import { completeRun, cancelRun } from "../actions";
 import { formatId } from "@/lib/displayId";
 import { RUN_STATUS_STYLES, OUTCOME_STYLES } from "@/lib/badgeStyles";
@@ -15,12 +22,10 @@ import ConfirmButton from "@/components/ConfirmButton";
 import BackLink from "@/components/BackLink";
 import ProgressBar from "@/components/ProgressBar";
 import Card from "@/components/Card";
-import CopyResultsButton from "@/components/CopyResultsButton";
 import DevicesPanel from "@/components/DevicesPanel";
 import EditRunDevices from "@/components/EditRunDevices";
 import LocalTime from "@/components/LocalTime";
 import { PAGE } from "@/lib/pageWidths";
-import { formatResultsHtml, formatResultsText } from "@/lib/resultsText";
 
 const STATUS_ROWS = [
   { key: "pass", label: "Passed", color: "#059669" },
@@ -40,66 +45,64 @@ function MetaRow({ label, value }) {
 }
 
 // Complete / cancel controls. Shown in the side panel on wide screens and
-// below the results on narrow ones.
-function RunActions({ run, pendingCount, totalCount }) {
-  return (
-    <Card>
-      {totalCount === 0 ? (
-        <p className="text-sm text-slate-500">
-          This run has no test cases, so it cannot be completed. Cancel it and
-          start a new one.
-        </p>
-      ) : pendingCount > 0 ? (
-        <p className="text-sm text-slate-500">
-          {pendingCount} test case{pendingCount !== 1 ? "s" : ""} still pending
-          — mark all results before completing this run.
-        </p>
-      ) : (
-        <>
-          <p className="text-sm font-medium mb-3">Mark this run as:</p>
-          <div className="flex gap-3">
-            <ActionForm action={completeRun} className="flex-1">
-              <input type="hidden" name="runId" value={run.id} />
-              <input type="hidden" name="outcome" value="pass" />
-              <ConfirmButton
-                message="Mark this run as Pass and complete it?"
-                variant="success"
-                confirmVariant="success"
-                confirmLabel="Complete as Pass"
-                className="w-full"
-              >
-                ✓ Pass
-              </ConfirmButton>
-            </ActionForm>
-            <ActionForm action={completeRun} className="flex-1">
-              <input type="hidden" name="runId" value={run.id} />
-              <input type="hidden" name="outcome" value="fail" />
-              <ConfirmButton
-                message="Mark this run as Fail and complete it?"
-                variant="danger"
-                confirmLabel="Complete as Fail"
-                className="w-full"
-              >
-                ✕ Fail
-              </ConfirmButton>
-            </ActionForm>
-          </div>
-        </>
-      )}
-      <div className="mt-4 pt-4 border-t">
-        <ActionForm action={cancelRun}>
+// below the results on narrow ones. Which part is shown (the "still pending"
+// message or the Pass / Fail buttons) follows the results as they are marked.
+function RunActions({ run, totalCount }) {
+  const complete = (
+    <>
+      <p className="text-sm font-medium mb-3">Mark this run as:</p>
+      <div className="flex gap-3">
+        <ActionForm action={completeRun} className="flex-1">
           <input type="hidden" name="runId" value={run.id} />
+          <input type="hidden" name="outcome" value="pass" />
           <ConfirmButton
-            message="Cancel this run? This cannot be undone."
-            variant="dangerOutline"
-            confirmLabel="Cancel run"
-            cancelLabel="Keep run"
+            message="Mark this run as Pass and complete it?"
+            variant="success"
+            confirmVariant="success"
+            confirmLabel="Complete as Pass"
             className="w-full"
           >
-            Cancel This Run
+            ✓ Pass
+          </ConfirmButton>
+        </ActionForm>
+        <ActionForm action={completeRun} className="flex-1">
+          <input type="hidden" name="runId" value={run.id} />
+          <input type="hidden" name="outcome" value="fail" />
+          <ConfirmButton
+            message="Mark this run as Fail and complete it?"
+            variant="danger"
+            confirmLabel="Complete as Fail"
+            className="w-full"
+          >
+            ✕ Fail
           </ConfirmButton>
         </ActionForm>
       </div>
+    </>
+  );
+  const cancel = (
+    <div className="mt-4 pt-4 border-t">
+      <ActionForm action={cancelRun}>
+        <input type="hidden" name="runId" value={run.id} />
+        <ConfirmButton
+          message="Cancel this run? This cannot be undone."
+          variant="dangerOutline"
+          confirmLabel="Cancel run"
+          cancelLabel="Keep run"
+          className="w-full"
+        >
+          Cancel This Run
+        </ConfirmButton>
+      </ActionForm>
+    </div>
+  );
+  return (
+    <Card>
+      <LiveRunActions
+        totalCount={totalCount}
+        complete={complete}
+        cancel={cancel}
+      />
     </Card>
   );
 }
@@ -107,16 +110,19 @@ function RunActions({ run, pendingCount, totalCount }) {
 export default async function RunDetail({ params }) {
   const supabase = await createClient();
   const { code, id: rawId } = await params;
-  const project = await getProject(code);
   const id = parseIdParam(rawId);
   if (!id) notFound();
 
-  const [{ data: run }, { data: results, error: resultsError }] = await Promise.all([
+  // Everything here is independent, so it is read together. (The run is looked
+  // up by id alone and checked against the project afterwards.)
+  const [project, user, { data: run }, { data: results, error: resultsError }] =
+    await Promise.all([
+    getProject(code),
+    getCurrentUser(supabase),
     supabase
       .from("test_runs")
       .select("*, suites(name, seq_number)")
       .eq("id", id)
-      .eq("project_id", project.id)
       .maybeSingle(),
     // A big run can have more than the 1000 rows one request returns.
     fetchAllRows(() =>
@@ -128,13 +134,10 @@ export default async function RunDetail({ params }) {
         .order("id"),
     ),
   ]);
-  if (!run) notFound();
+  if (!run || run.project_id !== project.id) notFound();
   if (resultsError) throw new Error(resultsError.message);
 
   // The tester who started the run can change its devices, from their own list.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
   const canEditDevices = !!user && run.started_by === user.id;
   // The starter (or an admin) can fill in, complete and cancel an open run;
   // everyone else sees it read-only. The database enforces the same rule.
@@ -155,7 +158,6 @@ export default async function RunDetail({ params }) {
     skipped: results.filter((r) => r.status === "skipped").length,
     pending: results.filter((r) => r.status === "pending").length,
   };
-  const totalCount = results.length;
 
   // Results are grouped by the module each test case was in when the run
   // started, so moving a case to another module later does not regroup a run.
@@ -181,18 +183,22 @@ export default async function RunDetail({ params }) {
   const shareable = ["completed", "in_progress", "cancelled"].includes(
     run.status,
   );
+  // Only what the copied text needs goes to the browser (not every result's
+  // steps); the text itself is built there from what is marked on screen.
+  const slim = ({ id, status, notes }) => ({ id, status, notes });
   const resultsOptions = shareable && {
     suiteName: run.suites.name,
     productName: project.name,
     buildVersion: run.build_version,
     os: run.os,
-    moduleGroups,
-    ungrouped,
+    moduleGroups: moduleGroups.map((group) => ({
+      module: { id: group.module.id, name: group.module.name },
+      results: group.results.map(slim),
+    })),
+    ungrouped: ungrouped.map(slim),
     devices: run.devices,
     state: run.status,
   };
-  const resultsText = shareable ? formatResultsText(resultsOptions) : null;
-  const resultsHtml = shareable ? formatResultsHtml(resultsOptions) : null;
   const isActive = run.status === "in_progress";
 
   return (
@@ -202,6 +208,13 @@ export default async function RunDetail({ params }) {
         label="Runs"
       />
 
+      {/* Keyed by the saved state, so a refresh that brings a different saved
+          state (the run completed or cancelled, or changed elsewhere) starts
+          the on-screen marks again from it. */}
+      <RunLiveProvider
+        key={`${run.status}|${counts.pass}.${counts.fail}.${counts.blocked}.${counts.skipped}.${counts.pending}`}
+        initial={results.map((r) => ({ id: r.id, status: r.status }))}
+      >
       <div className="mt-4 grid gap-8 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
         <aside className="run-aside space-y-4">
           <Card className="space-y-5">
@@ -229,30 +242,7 @@ export default async function RunDetail({ params }) {
               </div>
             </div>
 
-            <div>
-              <p className="mb-2 flex justify-between text-sm">
-                <span className="text-slate-500">Progress</span>
-                <span className="font-medium text-slate-800">
-                  {counts.pass} / {totalCount} passed
-                </span>
-              </p>
-              <ProgressBar counts={counts} total={totalCount} />
-              <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                {STATUS_ROWS.map((row) => (
-                  <li key={row.key} className="flex items-center gap-2">
-                    <span
-                      data-segment={row.key}
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: row.color }}
-                    />
-                    <span className="text-slate-500">{row.label}</span>
-                    <span className="ml-auto font-medium text-slate-800">
-                      {counts[row.key]}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <LiveProgress rows={STATUS_ROWS} />
 
             <dl className="space-y-2 border-t pt-4 text-sm">
               <MetaRow label="Tester" value={run.tester_name} />
@@ -286,7 +276,7 @@ export default async function RunDetail({ params }) {
             }
           />
 
-          {resultsText && (
+          {resultsOptions && (
             <Card className="space-y-2">
               <h3 className="text-sm font-semibold text-slate-700">
                 Share results
@@ -302,7 +292,7 @@ export default async function RunDetail({ params }) {
               <p className="text-xs text-slate-500">
                 Fill in the [bracketed] parts after pasting.
               </p>
-              <CopyResultsButton plainText={resultsText} html={resultsHtml} />
+              <LiveCopyResults options={resultsOptions} />
             </Card>
           )}
 
@@ -317,11 +307,7 @@ export default async function RunDetail({ params }) {
 
           {isActive && canManage && (
             <div className="hidden lg:block">
-              <RunActions
-                run={run}
-                pendingCount={counts.pending}
-                totalCount={results.length}
-              />
+              <RunActions run={run} totalCount={results.length} />
             </div>
           )}
         </aside>
@@ -336,15 +322,12 @@ export default async function RunDetail({ params }) {
 
           {isActive && canManage && (
             <div className="mt-6 lg:hidden">
-              <RunActions
-                run={run}
-                pendingCount={counts.pending}
-                totalCount={results.length}
-              />
+              <RunActions run={run} totalCount={results.length} />
             </div>
           )}
         </div>
       </div>
+      </RunLiveProvider>
     </main>
   );
 }

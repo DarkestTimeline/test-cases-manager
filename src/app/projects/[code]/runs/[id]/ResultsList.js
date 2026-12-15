@@ -9,6 +9,7 @@ import Button from "@/components/Button";
 import Badge from "@/components/Badge";
 import { visibleSteps } from "@/components/StepsView";
 import RunSteps, { ResultButtons } from "./RunSteps";
+import { useRunLive } from "./RunLive";
 import { rollupStepStatus } from "@/lib/stepResults";
 import RichTextEditor from "@/components/RichTextEditor";
 import RichTextView from "@/components/RichTextView";
@@ -37,14 +38,16 @@ function ModuleSection({
   sectionKey,
   title,
   results,
-  statusOf,
   runId,
   isLocked,
   isExpanded,
   onToggle,
-  onStatusChange,
 }) {
-  // Counts follow the statuses as they are marked, before the page data refreshes.
+  // What is marked on this page (see RunLive.js). The page is not re-rendered
+  // by the server after each click, so this is where the current state lives.
+  const { overrides, statusOf, patch } = useRunLive();
+
+  // Counts follow the statuses as they are marked.
   const { counts, label, style } = summarize(
     results.map((r) => ({ ...r, status: statusOf(r) })),
   );
@@ -84,12 +87,13 @@ function ModuleSection({
           {results.map((result) => (
             <ResultItem
               key={result.id}
-              // A card that is opened again starts from the status just marked,
-              // not from the page data that may not have refreshed yet.
-              result={{ ...result, status: statusOf(result) }}
+              // A card that is opened again starts from what was just marked
+              // (status, step results, saved note), not from the page data
+              // as it was when the page loaded.
+              result={{ ...result, ...overrides[result.id] }}
               runId={runId}
               isLocked={isLocked}
-              onStatusChange={onStatusChange}
+              onPatch={patch}
             />
           ))}
         </ul>
@@ -117,10 +121,8 @@ export default function ResultsList({
       : []),
   ];
 
-  // Statuses marked on this page, so the sections react at once instead of
-  // waiting for the page data to refresh.
-  const [statusById, setStatusById] = useState({});
-  const statusOf = (result) => statusById[result.id] ?? result.status;
+  // Statuses marked on this page, so the sections react at once.
+  const { statusOf } = useRunLive();
   const pendingIn = (section) =>
     section.results.filter((r) => statusOf(r) === "pending").length;
 
@@ -167,10 +169,6 @@ export default function ResultsList({
     });
   }
 
-  const handleStatusChange = useCallback((resultId, status) => {
-    setStatusById((prev) => ({ ...prev, [resultId]: status }));
-  }, []);
-
   return (
     <div className="space-y-6">
       {!isLocked && (
@@ -198,12 +196,10 @@ export default function ResultsList({
           sectionKey={section.key}
           title={section.title}
           results={section.results}
-          statusOf={statusOf}
           runId={runId}
           isLocked={isLocked}
           isExpanded={expanded.has(section.key)}
           onToggle={() => toggle(section.key)}
-          onStatusChange={handleStatusChange}
         />
       ))}
     </div>
@@ -215,7 +211,7 @@ const SHORTCUT_MAP = { p: "pass", f: "fail", b: "blocked", s: "skipped" };
 const OFFLINE_MESSAGE =
   "Could not reach the server. Check your connection and try again.";
 
-function ResultItem({ result, runId, isLocked, onStatusChange }) {
+function ResultItem({ result, runId, isLocked, onPatch }) {
   const router = useRouter();
   const [status, setStatus] = useState(result.status);
   const [notes, setNotes] = useState(result.notes || "");
@@ -283,20 +279,25 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
       setStatus(newStatus);
       setOverridden(true);
       setSaveError(null);
-      onStatusChange?.(result.id, newStatus);
+      onPatch(result.id, { status: newStatus, status_overridden: true });
       const error = await save(newStatus, notes);
       if (error) {
         // Not saved: put the card, and the counts above it, back as they were.
         setStatus(previous);
         setOverridden(previousOverridden);
-        onStatusChange?.(result.id, previous);
+        onPatch(result.id, {
+          status: previous,
+          status_overridden: previousOverridden,
+        });
         setSaveError(error);
         return;
       }
+      // The note was saved along with the result.
+      onPatch(result.id, { notes });
       setSavedTick((tick) => tick + 1);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isLocked, status, overridden, notes, result.id, runId, onStatusChange],
+    [isLocked, status, overridden, notes, result.id, runId, onPatch],
   );
 
   // Sets one step's result (clicking the current result again clears it). The
@@ -316,7 +317,11 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
       setStatus(nextStatus);
       setOverridden(false);
       setSaveError(null);
-      onStatusChange?.(result.id, nextStatus);
+      onPatch(result.id, {
+        status: nextStatus,
+        step_results: nextResults,
+        status_overridden: false,
+      });
 
       const requestNumber = ++latestStepRequest.current;
       let outcome;
@@ -339,7 +344,11 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
           setStepResults(previous.stepResults);
           setStatus(previous.status);
           setOverridden(previous.overridden);
-          onStatusChange?.(result.id, previous.status);
+          onPatch(result.id, {
+            status: previous.status,
+            step_results: previous.stepResults,
+            status_overridden: previous.overridden,
+          });
         }
         setSaveError(message);
         return;
@@ -353,11 +362,11 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
         outcome.status !== nextStatus
       ) {
         setStatus(outcome.status);
-        onStatusChange?.(result.id, outcome.status);
+        onPatch(result.id, { status: outcome.status });
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isLocked, stepResults, status, overridden, steps, result.id, runId, onStatusChange],
+    [isLocked, stepResults, status, overridden, steps, result.id, runId, onPatch],
   );
 
   async function handleSaveNotes() {
@@ -365,7 +374,10 @@ function ResultItem({ result, runId, isLocked, onStatusChange }) {
     setSaveError(null);
     const error = await saveNote(notes);
     if (error) setSaveError(`The note was not saved: ${error}`);
-    else setSavedTick((tick) => tick + 1);
+    else {
+      onPatch(result.id, { notes });
+      setSavedTick((tick) => tick + 1);
+    }
   }
 
   useEffect(() => {

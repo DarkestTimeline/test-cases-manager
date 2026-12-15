@@ -2,6 +2,7 @@
 
 import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/limits";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/currentUser";
 import { revalidatePath } from "next/cache";
 
 export async function updateDisplayName(prevState, formData) {
@@ -18,9 +19,7 @@ export async function updateDisplayName(prevState, formData) {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser(supabase);
   if (!user) {
     return {
       error: "You are signed out. Sign in again and retry.",

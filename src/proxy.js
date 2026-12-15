@@ -59,21 +59,12 @@ async function handle(request, timed) {
     return redirectTo(request, supabaseResponse, "/projects");
   }
 
-  if (userId) {
-    const { data: profile } = await timed(
-      "profile",
-      supabase.from("profiles").select("is_active").eq("id", userId).single(),
-    );
-    if (profile && !profile.is_active) {
-      await supabase.auth.signOut();
-      return redirectTo(request, supabaseResponse, "/login", {
-        error: "deactivated",
-      });
-    }
-
-    if (pathname === "/" || LEGACY_ROUTE.test(pathname)) {
-      return redirectTo(request, supabaseResponse, "/projects");
-    }
+  // A deactivated account is no longer looked up here on every request. The
+  // database refuses everything for a deactivated user (the "Active users
+  // only" policies), and the root layout, which already loads the profile,
+  // sends them to /auth/deactivated to be signed out with the usual message.
+  if (userId && (pathname === "/" || LEGACY_ROUTE.test(pathname))) {
+    return redirectTo(request, supabaseResponse, "/projects");
   }
 
   return supabaseResponse;

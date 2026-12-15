@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/currentUser";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { fetchAllRows } from "@/lib/fetchAll";
@@ -45,6 +46,19 @@ async function loadRunForEdit(supabase, runId) {
   return { run, canEdit };
 }
 
+// Used after an update touched no rows. The database policies already allow the
+// change only for the starter or an admin of a run that is in progress, so
+// there is no need to check that BEFORE every click: this looks up the reason
+// only when something was actually refused.
+async function explainRefusedUpdate(supabase, runId) {
+  const { run, canEdit } = await loadRunForEdit(supabase, runId);
+  if (run?.status !== "in_progress") {
+    return "This run is locked and cannot be edited.";
+  }
+  if (!canEdit) return NOT_YOUR_RUN;
+  return "That result does not belong to this run.";
+}
+
 const NO_CASES_MESSAGE =
   "This suite has no active test cases, so there is nothing to run. Add test cases to it first.";
 
@@ -58,41 +72,39 @@ export async function getProjectSuites(projectCode) {
     return { error: "This project is archived or no longer exists." };
   }
 
-  const { data, error } = await supabase
-    .from("suites")
-    .select("id, name")
-    .eq("project_id", project.id)
-    .is("archived_at", null)
-    .order("name");
-  if (error) return { error: error.message };
+  // The suites, the number of test cases each would run (archived cases are
+  // skipped; one grouped query instead of one count per suite), the signed-in
+  // user and their devices are independent, so they are read together.
+  const user = await getCurrentUser(supabase);
+  if (!user) return { error: "You are signed out. Sign in again and retry." };
 
-  // One small count per suite (rather than listing every link, which the
-  // database would cut off after 1000 rows).
-  const counts = await Promise.all(
-    data.map((suite) =>
-      supabase
-        .from("suite_cases")
-        .select("test_cases!inner(id)", { count: "exact", head: true })
-        .eq("suite_id", suite.id)
-        .is("test_cases.archived_at", null),
-    ),
+  const [suitesResult, countsResult, devicesResult] = await Promise.all([
+    supabase
+      .from("suites")
+      .select("id, name")
+      .eq("project_id", project.id)
+      .is("archived_at", null)
+      .order("name"),
+    supabase.rpc("suite_case_counts", { p_project_id: project.id }),
+    supabase
+      .from("user_devices")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true }),
+  ]);
+  if (suitesResult.error) return { error: suitesResult.error.message };
+  if (countsResult.error) return { error: countsResult.error.message };
+  if (devicesResult.error) return { error: devicesResult.error.message };
+
+  const countBySuite = new Map(
+    countsResult.data.map((row) => [row.suite_id, Number(row.case_count)]),
   );
-  const failed = counts.find((result) => result.error);
-  if (failed) return { error: failed.error.message };
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: devices, error: devicesError } = await supabase
-    .from("user_devices")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: true });
-  if (devicesError) return { error: devicesError.message };
-
   return {
-    suites: data.map((suite, i) => ({ ...suite, caseCount: counts[i].count ?? 0 })),
-    devices: devices ?? [],
+    suites: suitesResult.data.map((suite) => ({
+      ...suite,
+      caseCount: countBySuite.get(suite.id) ?? 0,
+    })),
+    devices: devicesResult.data ?? [],
   };
 }
 
@@ -123,16 +135,16 @@ export async function startRun(prevState, formData) {
     .single();
   if (suiteError || !suite) return { error: "That suite could not be found." };
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("display_name")
-    .eq("id", user.id)
-    .single();
-
-  const selected = await readSelectedDevices(supabase, user.id, formData);
+  const user = await getCurrentUser(supabase);
+  if (!user) return { error: "You are signed out. Sign in again and retry." };
+  const [{ data: profile }, selected] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", user.id)
+      .single(),
+    readSelectedDevices(supabase, user.id, formData),
+  ]);
   if (selected.error) return { error: selected.error };
   const devices = selected.devices;
 
@@ -297,9 +309,7 @@ export async function updateRunDevices(prevState, formData) {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser(supabase);
   if (!user) return { error: "You are signed out. Sign in again and retry." };
 
   const { data: run } = await supabase
@@ -341,14 +351,10 @@ export async function updateResult({ resultId, status, notes, runId }) {
   }
 
   const supabase = await createClient();
-  const { run, canEdit } = await loadRunForEdit(supabase, runId);
-  if (run?.status !== "in_progress") {
-    return { error: "This run is locked and cannot be edited." };
-  }
-  if (!canEdit) return { error: NOT_YOUR_RUN };
 
-  // The result must belong to the run that was just checked: otherwise a result
-  // of a finished run could be changed by naming an open run.
+  // The database allows this update only for the starter (or an admin) of a run
+  // that is in progress, and only for a result of that run, so it is simply
+  // attempted. If nothing was changed, the reason is looked up afterwards.
   const { data: updated, error } = await supabase
     .from("run_results")
     // Notes are rich text: stored as clean JSON, or plain text for older notes.
@@ -360,10 +366,12 @@ export async function updateResult({ resultId, status, notes, runId }) {
     .select("id");
   if (error) return { error: error.message };
   if (!updated || updated.length === 0) {
-    return { error: "That result does not belong to this run." };
+    return { error: await explainRefusedUpdate(supabase, runId) };
   }
 
-  revalidatePath(RUN_PATH, "page");
+  // No revalidatePath here: the run page keeps the marked statuses on screen
+  // itself, and re-rendering the whole page after every click was the slowest
+  // part of marking results.
   return { ok: true };
 }
 
@@ -375,12 +383,6 @@ export async function updateResultNotes({ resultId, runId, notes }) {
   }
 
   const supabase = await createClient();
-  const { run, canEdit } = await loadRunForEdit(supabase, runId);
-  if (run?.status !== "in_progress") {
-    return { error: "This run is locked and cannot be edited." };
-  }
-  if (!canEdit) return { error: NOT_YOUR_RUN };
-
   const { data: updated, error } = await supabase
     .from("run_results")
     .update({ notes: cleanStoredRichText(notes) })
@@ -389,10 +391,9 @@ export async function updateResultNotes({ resultId, runId, notes }) {
     .select("id");
   if (error) return { error: error.message };
   if (!updated || updated.length === 0) {
-    return { error: "That result does not belong to this run." };
+    return { error: await explainRefusedUpdate(supabase, runId) };
   }
 
-  revalidatePath(RUN_PATH, "page");
   return { ok: true };
 }
 
@@ -420,6 +421,5 @@ export async function updateStepResult({ resultId, runId, stepId, status }) {
   });
   if (error) return { error: error.message };
 
-  revalidatePath(RUN_PATH, "page");
   return { ok: true, status: data };
 }

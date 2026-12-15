@@ -1,5 +1,6 @@
 import LocalTime from "@/components/LocalTime";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/currentUser";
 import { redirect } from "next/navigation";
 import { toggleUserRole, toggleUserActive } from "../actions";
 import Badge from "@/components/Badge";
@@ -12,9 +13,7 @@ export const metadata = { title: "Manage users" };
 
 export default async function AdminUsersPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser(supabase);
   const { data: currentProfile } = await supabase
     .from("profiles")
     .select("role")

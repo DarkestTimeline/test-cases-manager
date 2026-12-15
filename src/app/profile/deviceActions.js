@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/currentUser";
 import { revalidatePath } from "next/cache";
 import { parseIdParam } from "@/lib/params";
 import { FIX_FIELDS_MESSAGE, formFailure, formSuccess } from "@/lib/formState";
@@ -23,9 +24,7 @@ export async function createDevice(prevState, formData) {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser(supabase);
   if (!user) {
     return formFailure(prevState, values, { error: SIGNED_OUT_MESSAGE });
   }
@@ -63,9 +62,7 @@ export async function updateDevice(prevState, formData) {
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser(supabase);
   if (!user) {
     return formFailure(prevState, values, { error: SIGNED_OUT_MESSAGE });
   }
@@ -96,9 +93,7 @@ export async function deleteDevice(formData) {
   if (!deviceId) throw new Error("This device could not be identified.");
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser(supabase);
   if (!user) throw new Error(SIGNED_OUT_MESSAGE);
 
   const { error } = await supabase

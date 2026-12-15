@@ -29,9 +29,6 @@ export default async function TestCasesList({ params, searchParams }) {
   const { code } = await params;
   const project = await getProject(code);
   const base = `/projects/${project.code}`;
-  const otherProjects = (await getActiveProjects()).filter(
-    (p) => p.code !== project.code,
-  );
   const supabase = await createClient();
   const { archived, search, page, priority, moduleId } = await readSearchParams(searchParams);
   const showingArchived = archived === "true";
@@ -70,19 +67,26 @@ export default async function TestCasesList({ params, searchParams }) {
 
   if (moduleFilter) query = query.eq("module_cases.module_id", moduleFilter);
 
-  const { data: testCases, error, count } = await query;
+  // The list, the module filter options and the other projects (for "clone
+  // to project") do not depend on each other, so they are read together.
+  const [{ data: testCases, error, count }, { data: modules }, activeProjects] =
+    await Promise.all([
+      query,
+      supabase
+        .from("modules")
+        .select("id, name")
+        .eq("project_id", project.id)
+        .is("archived_at", null)
+        .order("name"),
+      getActiveProjects(),
+    ]);
 
   if (error) {
     return <p className="p-8 text-danger">Error: {error.message}</p>;
   }
 
+  const otherProjects = activeProjects.filter((p) => p.code !== project.code);
   const totalPages = Math.ceil((count || 0) / PAGE_SIZE);
-  const { data: modules } = await supabase
-    .from("modules")
-    .select("id, name")
-    .eq("project_id", project.id)
-    .is("archived_at", null)
-    .order("name");
 
   function buildHref(overrides = {}) {
     return buildListHref(`${base}/test-cases`, {

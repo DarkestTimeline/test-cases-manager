@@ -1107,8 +1107,9 @@ grant execute on function public.is_admin() to authenticated;
 -- (role "authenticated"); signed-out requests are already refused because the
 -- permissive policies require auth.uid().
 --
--- A deactivated user can still read their OWN profile row: the app's proxy
--- reads it to show "Your account has been deactivated" and sign them out.
+-- A deactivated user can still read their OWN profile row: the app's root
+-- layout reads it to show "Your account has been deactivated" and sign them
+-- out. (Keep this exception: without it that message cannot be shown.)
 -- -----------------------------------------------------------------------------
 
 create policy "Active users only" on public.projects      as restrictive for all to authenticated
@@ -1713,3 +1714,87 @@ begin
   end if;
 end;
 $function$;
+
+
+-- =============================================================================
+-- Performance migration
+-- Run once in the Supabase SQL editor (safe to run again).
+-- Run it BEFORE deploying the app changes: the app now calls the three
+-- functions below and the runs list selects the status_counts column.
+-- =============================================================================
+
+-- 1. Runs list: results per status for each run, as a computed column.
+--    The runs page selects it with  .select("*, status_counts")  so the result
+--    rows themselves (steps included) no longer travel to the server just to
+--    be counted. Returns e.g. {"pass": 12, "fail": 1, "pending": 4}.
+create or replace function public.status_counts(run public.test_runs)
+returns jsonb
+language sql
+stable
+set search_path to 'public'
+as $$
+  select coalesce(jsonb_object_agg(s.status, s.n), '{}'::jsonb)
+  from (
+    select rr.status, count(*) as n
+    from public.run_results rr
+    where rr.test_run_id = run.id
+    group by rr.status
+  ) s;
+$$;
+
+-- 2. Start Run dialog: test cases per active suite in ONE query (archived
+--    cases are not counted). Replaces one count query per suite.
+create or replace function public.suite_case_counts(p_project_id uuid)
+returns table(suite_id uuid, case_count bigint)
+language sql
+stable
+set search_path to 'public'
+as $$
+  select s.id, count(tc.id)
+  from public.suites s
+  left join public.suite_cases sc on sc.suite_id = s.id
+  left join public.test_cases tc
+         on tc.id = sc.test_case_id and tc.archived_at is null
+  where s.project_id = p_project_id
+    and s.archived_at is null
+  group by s.id;
+$$;
+
+-- 3. Project overview: only the NUMBER of never-run cases (same rule as
+--    never_run_test_cases, without building the list, sort and module names).
+create or replace function public.never_run_count(p_project_id uuid)
+returns bigint
+language sql
+stable
+set search_path to 'public'
+as $$
+  select count(*)
+  from public.test_cases tc
+  where tc.project_id = p_project_id
+    and tc.archived_at is null
+    and not exists (
+      select 1 from public.run_results rr
+      where rr.test_case_id = tc.id and rr.status <> 'pending'
+    );
+$$;
+
+grant execute on function public.status_counts(public.test_runs) to authenticated;
+grant execute on function public.suite_case_counts(uuid)         to authenticated;
+grant execute on function public.never_run_count(uuid)           to authenticated;
+
+-- 4. Index for everything that lists a project's runs newest first (runs list,
+--    overview, latest-run lookups, the "last run" on the projects page).
+create index if not exists test_runs_project_started_idx
+  on public.test_runs (project_id, started_at desc);
+
+-- Optional, once there are many runs: the status-filtered runs list.
+-- create index if not exists test_runs_project_status_started_idx
+--   on public.test_runs (project_id, status, started_at desc);
+
+-- Optional cleanup: both single-column indexes are covered by the one above
+-- for the app's queries (every list filters by project first).
+-- drop index if exists public.test_runs_project_id_idx;
+-- drop index if exists public.test_runs_started_at_idx;
+
+-- Make the API pick up the new functions straight away.
+notify pgrst, 'reload schema';

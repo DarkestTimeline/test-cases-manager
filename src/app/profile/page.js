@@ -1,5 +1,6 @@
 import LocalTime from "@/components/LocalTime";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/currentUser";
 import ProfileForms from "./ProfileForms";
 import Badge from "@/components/Badge";
 import Card from "@/components/Card";
@@ -12,9 +13,7 @@ export const metadata = { title: "Profile" };
 export default async function ProfilePage() {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser(supabase);
   const { data: profile } = await supabase
     .from("profiles")
     .select("*")
