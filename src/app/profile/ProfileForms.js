@@ -79,7 +79,8 @@ export default function ProfileForms({ displayName }) {
             name="newPassword"
             autoComplete="new-password"
             required
-            minLength={6}
+            minLength={12}
+            maxLength={72}
             className="w-full border rounded p-2"
           />
         </Field>
@@ -88,7 +89,8 @@ export default function ProfileForms({ displayName }) {
             name="confirmPassword"
             autoComplete="new-password"
             required
-            minLength={6}
+            minLength={12}
+            maxLength={72}
             className="w-full border rounded p-2"
           />
         </Field>

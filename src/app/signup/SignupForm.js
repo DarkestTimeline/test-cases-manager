@@ -61,7 +61,8 @@ export default function SignupForm() {
             placeholder="Choose a password"
             autoComplete="new-password"
             required
-            minLength={6}
+            minLength={12}
+            maxLength={72}
             className={AUTH_INPUT}
           />
         </Field>

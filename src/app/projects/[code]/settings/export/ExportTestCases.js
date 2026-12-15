@@ -37,7 +37,13 @@ export default function ExportTestCases({ projectCode, suites, modules }) {
         return;
       }
 
-      downloadFile("test-cases-export.csv", Papa.unparse(result.rows));
+      // escapeFormulae puts a ' in front of cells that start with = + - @ (or a
+      // tab / carriage return), so a test case titled "=HYPERLINK(...)" stays
+      // plain text when the CSV is opened in Excel or Sheets.
+      downloadFile(
+        "test-cases-export.csv",
+        Papa.unparse(result.rows, { escapeFormulae: true }),
+      );
       const count = result.rows.length;
       setMessage({
         type: "success",

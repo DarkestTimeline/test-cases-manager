@@ -1,9 +1,20 @@
+import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
+// Constant-time comparison, so the response time doesn't reveal how much of a
+// guessed secret was right. Different lengths are rejected first (the length
+// of the secret is not sensitive).
+function safeEqual(a, b) {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
 export async function GET(request) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  const sent = request.headers.get("authorization") ?? "";
+  if (!secret || !safeEqual(sent, `Bearer ${secret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -15,7 +26,8 @@ export async function GET(request) {
   const { error } = await supabase.from("modules").select("id").limit(1);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("keep-alive query failed:", error.message);
+    return NextResponse.json({ error: "Database check failed" }, { status: 500 });
   }
 
   return NextResponse.json({

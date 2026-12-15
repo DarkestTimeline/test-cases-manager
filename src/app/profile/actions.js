@@ -1,6 +1,11 @@
 "use server";
 
-import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/limits";
+import {
+  MAX_DISPLAY_NAME_LENGTH,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "@/lib/limits";
+import { clientKey, isRateLimited } from "@/lib/rateLimit";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/currentUser";
 import { revalidatePath } from "next/cache";
@@ -48,13 +53,43 @@ export async function updatePassword(prevState, formData) {
   const newPassword = formData.get("newPassword");
   const confirmPassword = formData.get("confirmPassword");
 
+  if (
+    typeof currentPassword !== "string" ||
+    typeof newPassword !== "string" ||
+    typeof confirmPassword !== "string"
+  ) {
+    return { error: "Fill in all three password fields.", success: null };
+  }
   if (newPassword !== confirmPassword) {
     return { error: "New passwords do not match.", success: null };
+  }
+  if (
+    newPassword.length < MIN_PASSWORD_LENGTH ||
+    Buffer.byteLength(newPassword) > MAX_PASSWORD_LENGTH
+  ) {
+    return {
+      error: `Your new password must be ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters.`,
+      success: null,
+    };
+  }
+
+  // Checking the current password is a password guess, so it is limited too.
+  if (isRateLimited(`password:${await clientKey()}`, 10, 15 * 60 * 1000)) {
+    return {
+      error: "Too many attempts. Wait a few minutes and try again.",
+      success: null,
+    };
   }
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  if (!user?.email) {
+    return {
+      error: "You are signed out. Sign in again and retry.",
+      success: null,
+    };
+  }
 
   const { error: verifyError } = await supabase.auth.signInWithPassword({
     email: user.email,
@@ -68,6 +103,10 @@ export async function updatePassword(prevState, formData) {
   if (error) {
     return { error: error.message, success: null };
   }
+
+  // A changed password should end every OTHER session (a stolen laptop, a
+  // forgotten browser). This one stays signed in.
+  await supabase.auth.signOut({ scope: "others" });
 
   return { error: null, success: "Password updated." };
 }
