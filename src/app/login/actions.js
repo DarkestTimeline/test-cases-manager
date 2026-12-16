@@ -63,6 +63,7 @@ export async function loginAsDemo(formData) {
   }
   const captchaToken = readCaptchaToken(formData);
   if (captchaEnabled && !captchaToken) {
+    console.error("demo login failed: no CAPTCHA token in the form");
     redirect("/login?error=demo");
   }
 
@@ -74,6 +75,9 @@ export async function loginAsDemo(formData) {
   });
 
   if (error) {
+    // The page only says "not set up correctly". The real reason goes to the
+    // server log (your terminal locally, Vercel > Logs when deployed).
+    console.error("demo login failed:", error.code, "-", error.message);
     redirect("/login?error=demo");
   }
 
