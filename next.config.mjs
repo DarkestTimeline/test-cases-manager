@@ -20,13 +20,17 @@ try {
 }
 const supabaseWs = supabaseOrigin.replace(/^http/, "ws");
 
+// Cloudflare Turnstile (the CAPTCHA widget) loads a script and shows a frame.
+const turnstile = "https://challenges.cloudflare.com";
+
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${turnstile}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${supabaseOrigin} ${supabaseWs}`.trim(),
+  `connect-src 'self' ${supabaseOrigin} ${supabaseWs} ${turnstile}`.trim(),
+  `frame-src ${turnstile}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

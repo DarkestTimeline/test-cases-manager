@@ -6,6 +6,7 @@ import Button from "@/components/Button";
 import Card from "@/components/Card";
 import Field, { RequiredNote } from "@/components/Field";
 import PasswordInput from "@/components/PasswordInput";
+import TurnstileWidget from "@/components/TurnstileWidget";
 
 const nameInitialState = { error: null, success: null };
 const passwordInitialState = { error: null, success: null };
@@ -74,7 +75,7 @@ export default function ProfileForms({ displayName }) {
             className="w-full border rounded p-2"
           />
         </Field>
-        <Field label="New Password" hint="At least 6 characters.">
+        <Field label="New Password" hint="At least 12 characters.">
           <PasswordInput
             name="newPassword"
             autoComplete="new-password"
@@ -94,6 +95,7 @@ export default function ProfileForms({ displayName }) {
             className="w-full border rounded p-2"
           />
         </Field>
+        <TurnstileWidget resetSignal={passwordState} />
         <Button type="submit" size="sm" loading={isPasswordPending}>
           {isPasswordPending ? "Updating..." : "Update Password"}
         </Button>

@@ -7,6 +7,7 @@ import Button from "@/components/Button";
 import FormSubmitButton from "@/components/FormSubmitButton";
 import Field from "@/components/Field";
 import PasswordInput from "@/components/PasswordInput";
+import TurnstileWidget from "@/components/TurnstileWidget";
 import { AUTH_INPUT } from "@/lib/authStyles";
 
 export default function LoginForm({ initialError }) {
@@ -54,6 +55,7 @@ export default function LoginForm({ initialError }) {
             className={AUTH_INPUT}
           />
         </Field>
+        <TurnstileWidget resetSignal={state} />
         <Button
           type="submit"
           size="lg"
@@ -70,7 +72,8 @@ export default function LoginForm({ initialError }) {
         <div className="flex-1 border-t" />
       </div>
 
-      <form action={loginAsDemo}>
+      <form action={loginAsDemo} className="space-y-3">
+        <TurnstileWidget />
         <FormSubmitButton
           variant="secondary"
           size="lg"

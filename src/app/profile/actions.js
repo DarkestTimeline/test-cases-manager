@@ -6,6 +6,12 @@ import {
   MIN_PASSWORD_LENGTH,
 } from "@/lib/limits";
 import { clientKey, isRateLimited } from "@/lib/rateLimit";
+import {
+  CAPTCHA_FAILED_MESSAGE,
+  CAPTCHA_MISSING_MESSAGE,
+  captchaEnabled,
+  readCaptchaToken,
+} from "@/lib/captcha";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/currentUser";
 import { revalidatePath } from "next/cache";
@@ -81,6 +87,12 @@ export async function updatePassword(prevState, formData) {
     };
   }
 
+  // Checking the current password is a sign-in, so Supabase wants the token.
+  const captchaToken = readCaptchaToken(formData);
+  if (captchaEnabled && !captchaToken) {
+    return { error: CAPTCHA_MISSING_MESSAGE, success: null };
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -94,8 +106,12 @@ export async function updatePassword(prevState, formData) {
   const { error: verifyError } = await supabase.auth.signInWithPassword({
     email: user.email,
     password: currentPassword,
+    options: { captchaToken },
   });
   if (verifyError) {
+    if (verifyError.code === "captcha_failed") {
+      return { error: CAPTCHA_FAILED_MESSAGE, success: null };
+    }
     return { error: "Current password is incorrect.", success: null };
   }
 

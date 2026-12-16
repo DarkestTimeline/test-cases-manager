@@ -11,6 +11,11 @@ import {
   MIN_PASSWORD_LENGTH,
 } from "@/lib/limits";
 import { clientKey, isRateLimited } from "@/lib/rateLimit";
+import {
+  CAPTCHA_MISSING_MESSAGE,
+  captchaEnabled,
+  readCaptchaToken,
+} from "@/lib/captcha";
 
 function safeEqual(a, b) {
   const x = Buffer.from(a);
@@ -31,6 +36,12 @@ export async function signup(prevState, formData) {
       displayName,
       email,
     };
+  }
+
+  // The token is spent by the sign-in at the end (Supabase checks it there).
+  const captchaToken = readCaptchaToken(formData);
+  if (captchaEnabled && !captchaToken) {
+    return { error: CAPTCHA_MISSING_MESSAGE, displayName, email };
   }
 
   if (!displayName) {
@@ -103,6 +114,7 @@ export async function signup(prevState, formData) {
   const { error: signInError } = await supabase.auth.signInWithPassword({
     email,
     password,
+    options: { captchaToken },
   });
   if (signInError) {
     return {

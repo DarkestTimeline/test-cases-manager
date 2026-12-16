@@ -6,6 +6,7 @@ import { signup } from "./actions";
 import Button from "@/components/Button";
 import Field, { RequiredNote } from "@/components/Field";
 import PasswordInput from "@/components/PasswordInput";
+import TurnstileWidget from "@/components/TurnstileWidget";
 import { AUTH_INPUT } from "@/lib/authStyles";
 
 const initialState = { error: null, displayName: "", email: "" };
@@ -55,7 +56,7 @@ export default function SignupForm() {
             className={AUTH_INPUT}
           />
         </Field>
-        <Field label="Password" hint="At least 6 characters.">
+        <Field label="Password" hint="At least 12 characters.">
           <PasswordInput
             name="password"
             placeholder="Choose a password"
@@ -75,6 +76,7 @@ export default function SignupForm() {
             className={AUTH_INPUT}
           />
         </Field>
+        <TurnstileWidget resetSignal={state} />
         <Button
           type="submit"
           size="lg"

@@ -3,6 +3,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { clientKey, isRateLimited } from "@/lib/rateLimit";
+import {
+  CAPTCHA_FAILED_MESSAGE,
+  CAPTCHA_MISSING_MESSAGE,
+  captchaEnabled,
+  readCaptchaToken,
+} from "@/lib/captcha";
 
 const FIVE_MINUTES = 5 * 60 * 1000;
 
@@ -18,14 +24,22 @@ export async function login(prevState, formData) {
   if (!email || typeof password !== "string" || password.length === 0) {
     return { error: "Invalid email or password.", email };
   }
+  const captchaToken = readCaptchaToken(formData);
+  if (captchaEnabled && !captchaToken) {
+    return { error: CAPTCHA_MISSING_MESSAGE, email };
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
+    options: { captchaToken },
   });
 
   if (error) {
+    if (error.code === "captcha_failed") {
+      return { error: CAPTCHA_FAILED_MESSAGE, email };
+    }
     return { error: "Invalid email or password.", email };
   }
 
@@ -42,8 +56,13 @@ export async function login(prevState, formData) {
   redirect("/projects");
 }
 
-export async function loginAsDemo() {
+// Used as a form action, so it receives the form (with the CAPTCHA token).
+export async function loginAsDemo(formData) {
   if (isRateLimited(`demo:${await clientKey()}`, 20, FIVE_MINUTES)) {
+    redirect("/login?error=demo");
+  }
+  const captchaToken = readCaptchaToken(formData);
+  if (captchaEnabled && !captchaToken) {
     redirect("/login?error=demo");
   }
 
@@ -51,6 +70,7 @@ export async function loginAsDemo() {
   const { error } = await supabase.auth.signInWithPassword({
     email: process.env.DEMO_EMAIL,
     password: process.env.DEMO_PASSWORD,
+    options: { captchaToken },
   });
 
   if (error) {
