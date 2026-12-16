@@ -1,7 +1,7 @@
 import ThemeToggle from "./ThemeToggle";
 import AuthBackground from "./AuthBackground";
+import BrandMark from "./BrandMark";
 import {
-  CheckSquareIcon,
   ProjectsIcon,
   TestCasesIcon,
   SuitesIcon,
@@ -34,9 +34,10 @@ export default function AuthShell({ children }) {
 
       <main className="relative w-full max-w-sm">
         <div className="mb-6 text-center short:mb-4">
-          <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-white shadow-sm short:mb-2 short:h-9 short:w-9">
-            <CheckSquareIcon size={24} />
-          </span>
+          <BrandMark
+            size={48}
+            className="mx-auto mb-3 drop-shadow-sm short:mb-2 short:h-9 short:w-9"
+          />
           <p className="text-lg font-semibold text-slate-900">
             QA Test Manager
           </p>

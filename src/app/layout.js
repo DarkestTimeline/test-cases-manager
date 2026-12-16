@@ -7,6 +7,7 @@ import AppSidebar from "@/components/AppSidebar";
 import ThemeScript from "@/components/ThemeScript";
 import RouteProgress from "@/components/RouteProgress";
 import ThemeSync from "@/components/ThemeSync";
+import { isDemo } from "@/lib/appMode";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -22,6 +23,8 @@ const THEME_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )theme
 export const metadata = {
   title: { default: "QA Test Manager", template: "%s · QA Test Manager" },
   description: "Manual QA test case management",
+  // Only the public demo should show up in search engines.
+  ...(isDemo ? {} : { robots: { index: false, follow: false } }),
 };
 
 export default async function RootLayout({ children }) {

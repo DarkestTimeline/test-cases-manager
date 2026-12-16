@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
+import { isDemo } from "@/lib/appMode";
 import { clientKey, isRateLimited } from "@/lib/rateLimit";
 import {
   CAPTCHA_FAILED_MESSAGE,
@@ -58,6 +59,10 @@ export async function login(prevState, formData) {
 
 // Used as a form action, so it receives the form (with the CAPTCHA token).
 export async function loginAsDemo(formData) {
+  // A server action can be called directly, hidden button or not. Where the
+  // demo is off (production) this does nothing.
+  if (!isDemo) redirect("/login");
+
   if (isRateLimited(`demo:${await clientKey()}`, 20, FIVE_MINUTES)) {
     redirect("/login?error=demo");
   }

@@ -1,5 +1,6 @@
 import AuthShell from "@/components/AuthShell";
 import LoginForm from "./LoginForm";
+import { isDemo } from "@/lib/appMode";
 
 const URL_ERRORS = {
   deactivated: "Your account has been deactivated.",
@@ -15,7 +16,7 @@ export default async function LoginPage({ searchParams }) {
 
   return (
     <AuthShell>
-      <LoginForm initialError={initialError} />
+      <LoginForm initialError={initialError} showDemo={isDemo} />
     </AuthShell>
   );
 }

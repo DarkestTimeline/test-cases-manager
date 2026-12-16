@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import StartRunButton from "./StartRunButton";
 import ThemeToggle from "./ThemeToggle";
+import BrandMark from "./BrandMark";
 import { logout } from "@/app/login/actions";
 import { projectTileColor, projectInitials } from "@/lib/projectColor";
 import {
@@ -24,7 +25,6 @@ import {
   PanelLeftIcon,
   MenuIcon,
   CloseIcon,
-  CheckSquareIcon,
 } from "./icons";
 
 const PROJECT_ITEMS = [
@@ -183,9 +183,7 @@ export default function AppSidebar({
           <MenuIcon />
         </button>
         <Link href="/projects" className="flex items-center gap-3 font-semibold">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-white">
-            <CheckSquareIcon size={18} />
-          </span>
+          <BrandMark size={32} />
           QA Test Manager
         </Link>
       </div>
@@ -215,9 +213,7 @@ export default function AppSidebar({
             onClick={closeAll}
             className="flex min-w-0 items-center gap-3"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-white">
-              <CheckSquareIcon size={18} />
-            </span>
+            <BrandMark size={32} />
             <span className={`truncate font-semibold text-white ${hide}`}>
               QA Test Manager
             </span>
